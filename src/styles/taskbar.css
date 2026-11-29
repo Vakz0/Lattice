@@ -1,0 +1,178 @@
+/* Taskbar strip — drawn directly on the Windows taskbar (transparent window),
+   sized and styled like the built-in Widgets / weather button. */
+.taskbar-strip {
+  /* Fit the content: the rest of the window stays click-through (alpha 0). */
+  width: fit-content;
+  max-width: 100%;
+  /* Inset plate like taskbar buttons; height set inline from the real bar height. */
+  height: 40px;
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 10px 0 8px;
+  border-radius: 6px;
+  text-align: left;
+  color: #fff;
+  font-family: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", sans-serif;
+  /* Not fully transparent: Windows passes clicks through alpha-0 pixels of
+     layered windows, so the strip would be unclickable. Visually invisible. */
+  background: rgba(255, 255, 255, 0.012);
+  transition: background 0.12s ease;
+  overflow: hidden;
+}
+
+.taskbar-strip:hover {
+  background: rgba(255, 255, 255, 0.075);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.taskbar-strip:active {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.taskbar-strip-icon {
+  position: relative;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+}
+
+.taskbar-strip-icon.has-alert::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f06a5f;
+  box-shadow: 0 0 0 2px rgba(20, 20, 20, 0.85);
+}
+
+.taskbar-strip-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.taskbar-strip-sep {
+  flex-shrink: 0;
+  width: 1px;
+  height: 22px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.taskbar-strip-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 150px;
+  line-height: 1.25;
+}
+
+.taskbar-strip-primary {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.taskbar-strip-secondary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.taskbar-strip-secondary.is-alert {
+  color: #ff9a90;
+}
+
+.taskbar-strip-course-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--course-accent, #8a8f98);
+}
+
+.taskbar-strip-secondary[data-kind='CM'] { --course-accent: #6f9cf2; }
+.taskbar-strip-secondary[data-kind='TD'] { --course-accent: #5cc595; }
+.taskbar-strip-secondary[data-kind='TP'] { --course-accent: #e6a35a; }
+.taskbar-strip-secondary[data-kind='EV'] { --course-accent: #f06a5f; }
+.taskbar-strip-secondary[data-kind='PR'] { --course-accent: #b391ee; }
+
+/* Flyout */
+.taskbar-flyout {
+  border-radius: 10px;
+}
+
+.taskbar-flyout .cal-header {
+  padding: 14px 14px 10px;
+}
+
+.taskbar-flyout-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.taskbar-flyout-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-45);
+}
+
+.taskbar-flyout-body {
+  gap: 12px;
+  padding: 10px 12px 14px;
+}
+
+.taskbar-flyout-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.taskbar-flyout-label {
+  margin: 0 0 1px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-45);
+}
+
+.taskbar-flyout-label.is-alert {
+  color: var(--danger-text);
+}
+
+.taskbar-flyout-courses {
+  --cal-cell-bg: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.taskbar-flyout-courses .course-chip {
+  font-size: 11.5px;
+  padding: 5px 8px 5px 9px;
+}
+
+.taskbar-flyout-courses .course-chip-meta {
+  font-size: 10.5px;
+}
+
+.icon-btn.is-spinning {
+  animation: soft-pulse 1s ease-in-out infinite;
+}

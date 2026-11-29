@@ -33,6 +33,8 @@ export function useTaskContextMenu({
   const [contextMenu, setContextMenu] = useState<TaskContextMenuState | null>(null)
   const [hiddenIds, setHiddenIds] = useState<Record<string, true>>({})
   const [actionError, setActionError] = useState<string | null>(null)
+  /** Optimistic « terminée » state while the Notion write is in flight. */
+  const [doneOverrides, setDoneOverrides] = useState<Record<string, boolean>>({})
   const menuSizeRef = useRef(menuSize)
   menuSizeRef.current = menuSize
 
@@ -104,6 +106,49 @@ export function useTaskContextMenu({
     }
   }
 
+  function clearDoneOverride(id: string) {
+    setDoneOverrides((prev) => {
+      if (!(id in prev)) return prev
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
+  }
+
+  function isTaskDone(task: NotionTask): boolean {
+    return doneOverrides[task.id] ?? task.done
+  }
+
+  /** Check / uncheck a task straight from its card (no detail panel). */
+  async function toggleTaskDone(task: NotionTask): Promise<{ ok: boolean; message?: string }> {
+    if (task.id in doneOverrides) return { ok: false, message: 'Mise à jour déjà en cours.' }
+    const next = !isTaskDone(task)
+    setContextMenu(null)
+    setActionError(null)
+    setDoneOverrides((prev) => ({ ...prev, [task.id]: next }))
+    try {
+      // `__done__` : le main process résout checkbox auto ou statut workflow,
+      // puis diffuse la liste à jour (la tâche disparaît si hideCompleted).
+      const result = await window.lattice.updateTaskField({
+        pageId: task.id,
+        databaseId: task.databaseId,
+        propertyName: '__done__',
+        value: next,
+      })
+      if (!result.ok) {
+        const message = result.message ?? 'Impossible de mettre à jour la tâche.'
+        setActionError(message)
+        return { ok: false, message }
+      }
+      return { ok: true }
+    } catch (err) {
+      setActionError(String(err))
+      return { ok: false, message: String(err) }
+    } finally {
+      clearDoneOverride(task.id)
+    }
+  }
+
   async function handleStartFocus(task: NotionTask) {
     setContextMenu(null)
     setActionError(null)
@@ -139,6 +184,14 @@ export function useTaskContextMenu({
       >
         Travailler dessus
       </button>
+      <button
+        type="button"
+        className="cal-context-item"
+        role="menuitem"
+        onClick={() => void toggleTaskDone(contextMenu.task)}
+      >
+        {isTaskDone(contextMenu.task) ? 'Marquer non terminée' : 'Marquer terminée'}
+      </button>
       {contextMenu.confirm ? (
         <button
           type="button"
@@ -166,6 +219,8 @@ export function useTaskContextMenu({
     actionError,
     setActionError,
     openTaskContextMenu,
+    isTaskDone,
+    toggleTaskDone,
     menu,
   }
 }

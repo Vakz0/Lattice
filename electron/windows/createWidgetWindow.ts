@@ -123,14 +123,38 @@ export function createWidgetWindowController(deps: CreateWidgetWindowDeps) {
 
     void loadWidgetUrl(win, id)
 
+    // Mixed-DPI setups (e.g. 100 % main screen + 125 % second screen): a
+    // window created at a position on the scaled screen can come out scaled
+    // twice (wider/taller than its screen). Re-applying the DIP bounds once it
+    // lives on that screen gives the right size.
+    const targetBounds =
+      !isPopup && x !== null && x !== undefined && y !== null && y !== undefined
+        ? { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) }
+        : null
+    const reapplyBounds = () => {
+      if (targetBounds && !win.isDestroyed()) win.setBounds(targetBounds)
+    }
+
     win.webContents.once('did-finish-load', () => {
+      reapplyBounds()
       if ((opts.show ?? true) && !isPopup) {
         win.showInactive()
+        setTimeout(reapplyBounds, 50)
       }
     })
 
     win.on('moved', () => schedulePersistBounds(id, win))
-    win.on('resized', () => schedulePersistBounds(id, win))
+    win.on('resized', () => {
+      // Never let a widget grow past its screen (it would reopen cut off).
+      if (!isPopup) {
+        const current = win.getBounds()
+        const fitted = ensureVisibleBounds(current)
+        if (fitted.width !== current.width || fitted.height !== current.height) {
+          win.setBounds(fitted)
+        }
+      }
+      schedulePersistBounds(id, win)
+    })
     win.on('show', () => {
       if (isPopup) {
         deps.applyPowerMode(true)
@@ -191,6 +215,8 @@ export function createWidgetWindowController(deps: CreateWidgetWindowDeps) {
       if (!win || win.isDestroyed()) continue
       const def = getWidgetDefinitionCached(id)
       if (def?.placement === 'popup' && !win.isVisible()) continue
+      // The taskbar strip lives outside the work area on purpose.
+      if (def?.placement === 'taskbar') continue
       const current = win.getBounds()
       const next = ensureVisibleBounds(current)
       if (

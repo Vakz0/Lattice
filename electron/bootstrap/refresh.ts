@@ -24,7 +24,8 @@ export type RefreshDeps = {
 }
 
 export function createRefreshControllers(deps: RefreshDeps) {
-  let notionInFlight = false
+  /** Pending Notion sync, shared so concurrent callers wait for real data. */
+  let notionInFlight: Promise<NotionTask[]> | null = null
   let statsInFlight = false
   let lastNotionAt = 0
 
@@ -61,7 +62,7 @@ export function createRefreshControllers(deps: RefreshDeps) {
 
   async function refreshNotion(force = false): Promise<NotionTask[]> {
     if (!hasService('notion')) return deps.getTasksCache()
-    if (notionInFlight) return deps.getTasksCache()
+    if (notionInFlight) return notionInFlight
     const tasksCache = deps.getTasksCache()
     if (!force && deps.getPowerMode() === 'sleep' && tasksCache.length > 0) {
       return tasksCache
@@ -72,19 +73,21 @@ export function createRefreshControllers(deps: RefreshDeps) {
       return tasksCache
     }
 
-    notionInFlight = true
-    try {
-      const next = await fetchNotionTasks(deps.getConfig())
-      deps.setTasksCache(next)
-      lastNotionAt = Date.now()
-      sendTo(notionWidgetIds(), 'tasks-updated', next)
-    } catch (err) {
-      console.error('Notion sync failed', err)
-      sendTo(notionWidgetIds(), 'tasks-error', String(err))
-    } finally {
-      notionInFlight = false
-    }
-    return deps.getTasksCache()
+    notionInFlight = (async () => {
+      try {
+        const next = await fetchNotionTasks(deps.getConfig())
+        deps.setTasksCache(next)
+        lastNotionAt = Date.now()
+        sendTo(notionWidgetIds(), 'tasks-updated', next)
+      } catch (err) {
+        console.error('Notion sync failed', err)
+        sendTo(notionWidgetIds(), 'tasks-error', String(err))
+      }
+      return deps.getTasksCache()
+    })().finally(() => {
+      notionInFlight = null
+    })
+    return notionInFlight
   }
 
   async function refreshStats(forceTemp = false): Promise<SystemStats> {

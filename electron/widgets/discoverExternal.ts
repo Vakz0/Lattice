@@ -9,6 +9,7 @@ const SERVICES: WidgetServiceId[] = [
   'system-stats',
   'temp-daemon',
   'activity-tracker',
+  'courses',
 ]
 
 export interface ExternalWidgetPackage {

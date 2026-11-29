@@ -14,7 +14,7 @@ import type {
   CatalogWidgetInfo,
   NotionTask,
 } from '../../shared/types'
-import type { WidgetServiceId } from '../../shared/widget'
+import type { WidgetDefinition, WidgetServiceId } from '../../shared/widget'
 import {
   isActivityTrackerRunning,
   setActivityUpdatedListener,
@@ -37,6 +37,10 @@ export interface WidgetLifecycleDeps {
   isEnabled: (id: string) => boolean
   hasService: (service: WidgetServiceId) => boolean
   createWidgetWindow: (id: string, opts?: { show?: boolean }) => BrowserWindow
+  /** Docks the taskbar strip (placement `taskbar`). */
+  createTaskbarWindow: () => BrowserWindow
+  /** Starts/stops the timetable service. */
+  syncCoursesService: () => void
   getTasksCache: () => NotionTask[]
   setTasksCache: (tasks: NotionTask[]) => void
   refreshNotion: (force?: boolean) => Promise<NotionTask[]>
@@ -46,6 +50,11 @@ export interface WidgetLifecycleDeps {
 }
 
 export function createWidgetLifecycle(deps: WidgetLifecycleDeps) {
+  function openWindowFor(def: WidgetDefinition): void {
+    if (def.placement === 'desktop') deps.createWidgetWindow(def.id)
+    else if (def.placement === 'taskbar') deps.createTaskbarWindow()
+  }
+
   function listCatalogWidgets(): CatalogWidgetInfo[] {
     return getAllWidgetDefinitionsCached().map((d) => ({
       id: d.id,
@@ -90,6 +99,7 @@ export function createWidgetLifecycle(deps: WidgetLifecycleDeps) {
     }
 
     syncActivityService()
+    deps.syncCoursesService()
     deps.applyPowerMode(true)
   }
 
@@ -100,9 +110,7 @@ export function createWidgetLifecycle(deps: WidgetLifecycleDeps) {
 
     deps.setConfig(await setWidgetEnabled(deps.getConfig(), id, true))
 
-    if (def.placement === 'desktop') {
-      deps.createWidgetWindow(id)
-    }
+    openWindowFor(def)
     // popup widgets stay lazy until tray click
 
     recomputeServices()
@@ -136,9 +144,7 @@ export function createWidgetLifecycle(deps: WidgetLifecycleDeps) {
     await getAllWidgetDefinitions()
     for (const d of getAllWidgetDefinitionsCached()) {
       if (!deps.isEnabled(d.id)) continue
-      if (d.placement === 'desktop') {
-        deps.createWidgetWindow(d.id)
-      }
+      openWindowFor(d)
       // popup: lazy
     }
   }

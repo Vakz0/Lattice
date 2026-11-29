@@ -29,6 +29,8 @@ export interface PowerModeDeps {
   hasService: (service: WidgetServiceId) => boolean
   refreshNotion: (force?: boolean) => Promise<NotionTask[]>
   refreshStats: (forceTemp?: boolean) => Promise<SystemStats>
+  /** Wake hook for services with their own clocks (timetable). */
+  onResume?: () => void
 }
 
 export function createPowerModeController(deps: PowerModeDeps) {
@@ -38,7 +40,8 @@ export function createPowerModeController(deps: PowerModeDeps) {
   let powerTimer: NodeJS.Timeout | null = null
 
   function desktopWidgetsVisible(): boolean {
-    return getDesktopWidgetDefinitionsCached().some((d) => {
+    const docked = getAllWidgetDefinitionsCached().filter((d) => d.placement === 'taskbar')
+    return [...getDesktopWidgetDefinitionsCached(), ...docked].some((d) => {
       const win = deps.windows[d.id]
       return Boolean(win && !win.isDestroyed() && win.isVisible())
     })
@@ -127,6 +130,7 @@ export function createPowerModeController(deps: PowerModeDeps) {
       handleActivityResume()
       if (deps.hasService('notion')) void deps.refreshNotion(true)
       void deps.refreshStats(false)
+      deps.onResume?.()
     }
 
     powerMonitor.on('suspend', enterSleep)

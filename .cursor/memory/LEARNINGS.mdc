@@ -29,3 +29,11 @@ Append dated notes. Promote durable rules to `.cursor/rules/` / `docs/*/decision
 - Builtin Monitor widget is gone; do not reintroduce it without a new decision entry. `system-stats` / `temp-daemon` remain valid **service ids** for external widgets.
 - Technical debt pass: `npm run verify`, CI on PR, shared `dates`/`errors`, `startFocusForTask`, Notion `buildPropertyWrite` tests, design tokens renamed off `--monitor-*`, electron-builder 26.
 - Cognitive debt remédiation: development glossary (EN/FR); D21 shim wording fixed; two dwell clocks called out in activity.md + `poll.ts` / `defaults.ts`; WHY headers on `lifecycle`, `CatalogWidget`, `useActivityWidget`, `system.ts`, dual registry.
+
+## 2026-11-29
+
+- Taskbar strip (D29): transparent Electron windows are **click-through on alpha-0 pixels** (layered-window hit-test) — the strip needs a near-invisible background (`rgba(255,255,255,0.012)`) to get clicks/hover. Frameless windows also keep a ~64 px minimum height on Windows, so the strip window hangs off the screen bottom and the renderer sizes itself from the `bar` query param.
+- Fullscreen detection: comparing the foreground rect to the monitor is wrong (frameless apps and screen-control overlays report monitor-sized rects); use `SHQueryUserNotificationState`. Remote-control / screenshot overlays can still report BUSY → dev override `LATTICE_TASKBAR_IGNORE_FULLSCREEN=1`.
+- ADE iCal: readable course name is in DESCRIPTION `[…-EC-<CODE>:<KIND>] Name`; « Créneau EPS/LV » EDT slots duplicate real courses and are dropped when overlapped.
+- Mixed-DPI (100 % main + 125 % second screen): a BrowserWindow created at a position on the scaled screen can come out ~1.25× too large while getBounds() still reports the DIP size. `createWidgetWindow` re-applies the target bounds after load/show; `ensureVisibleBounds` also fits windows into their display work area (never larger than the screen).
+- Calendar blank window on task click: hooks (useMemo) were declared after the `if (selected) return <TaskDetailPanel/>` early return → hook count changes → React crash. Keep every hook above that early return in CalendarWidget / TasksWidget / TaskbarFlyout.

@@ -50,7 +50,19 @@ export function useTasks() {
     }
   }
 
-  return { tasks, error, loading, config, refresh }
+  /** Re-reads the main-process cache (no Notion call) — for windows that miss pushes. */
+  const reload = async () => {
+    try {
+      const [next, cfg] = await Promise.all([window.lattice.getTasks(), window.lattice.getConfig()])
+      setTasks(next)
+      setConfig(cfg)
+      setError(null)
+    } catch (err) {
+      setError(String(err))
+    }
+  }
+
+  return { tasks, error, loading, config, refresh, reload }
 }
 
 export function startOfWeek(date: Date): Date {

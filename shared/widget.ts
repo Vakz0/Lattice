@@ -1,12 +1,14 @@
 /** Contrat widget — builtins aujourd’hui, plugins externes demain. */
 
 export type WidgetSource = 'builtin' | 'external'
-export type WidgetPlacement = 'desktop' | 'popup'
+/** `taskbar`: compact strip docked on the Windows taskbar (builtin only). */
+export type WidgetPlacement = 'desktop' | 'popup' | 'taskbar'
 export type WidgetServiceId =
   | 'notion'
   | 'system-stats'
   | 'temp-daemon'
   | 'activity-tracker'
+  | 'courses'
 
 export interface WidgetDefinition {
   id: string

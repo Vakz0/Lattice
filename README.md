@@ -25,6 +25,8 @@
 
 - **Catalog** — empty shell on first launch; enable Calendar, Tasks, Activity from the systray
 - **Notion** — week calendar + open tasks on the desktop (demo mode without a token)
+- **Taskbar** — your next tasks (and next course) on the Windows taskbar, in place of the weather — [guide](docs/en/taskbar-courses.md)
+- **Timetable** — iCal / ADE courses in the calendar and the taskbar
 - **Activity** — local focus time by app/category (work, entertainment, custom categories like Finance, …) with CSV/JSON export; optional [media extension](extensions/lattice-media/README.md) to suppress AFK while a video plays — [guide](docs/en/activity.md)
 - **Updates** — NSIS installer via GitHub Releases; silent check on startup + Settings buttons (app and external widgets)
 
@@ -80,6 +82,7 @@ Publish a release: tag `vX.Y.Z` → GitHub Actions workflow (see [docs/en/develo
 | | English | Français |
 | --- | --- | --- |
 | Notion | [notion.md](docs/en/notion.md) | [notion.md](docs/fr/notion.md) |
+| Taskbar & timetable | [taskbar-courses.md](docs/en/taskbar-courses.md) | [taskbar-courses.md](docs/fr/taskbar-courses.md) |
 | Activity | [activity.md](docs/en/activity.md) | [activity.md](docs/fr/activity.md) |
 | Development | [development.md](docs/en/development.md) | [development.md](docs/fr/development.md) |
 | Decisions | [decisions.md](docs/en/decisions.md) | [decisions.md](docs/fr/decisions.md) |

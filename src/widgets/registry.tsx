@@ -4,6 +4,8 @@ import { TasksWidget } from './TasksWidget'
 import { ActivityWidget } from './ActivityWidget'
 import { CatalogWidget } from './CatalogWidget'
 import { FocusInterruptWidget } from './FocusInterruptWidget'
+import { TaskbarFlyout } from './taskbar/TaskbarFlyout'
+import { TaskbarWidget } from './taskbar/TaskbarWidget'
 
 /**
  * React half of the dual registry (see docs glossary).
@@ -17,6 +19,9 @@ const widgetComponents: Record<string, ComponentType> = {
   activity: ActivityWidget,
   catalog: CatalogWidget,
   'focus-interrupt': FocusInterruptWidget,
+  taskbar: TaskbarWidget,
+  // Opened by electron/taskbar (strip click), not listed in the catalog.
+  'taskbar-flyout': TaskbarFlyout,
 }
 
 export function resolveWidgetComponent(id: string): ComponentType | null {

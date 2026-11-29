@@ -8,6 +8,7 @@ import type {
 } from '../../../shared/types'
 import { SkeletonLines } from '../Skeleton'
 import { CatalogAppSettings } from './CatalogAppSettings'
+import { CatalogCoursesSettings } from './CatalogCoursesSettings'
 import { CatalogNotionSettings } from './CatalogNotionSettings'
 import { CatalogUpdateSettings } from './CatalogUpdateSettings'
 
@@ -250,6 +251,13 @@ export function CatalogSettingsPanel({
         onCompletedDraftChange={setCompletedDraft}
         onTestConnection={testConnection}
         onSaveNotion={saveNotion}
+      />
+
+      <CatalogCoursesSettings
+        config={config}
+        busy={busy}
+        onConfigChange={onConfigChange}
+        onMessage={onMessage}
       />
 
       <CatalogAppSettings

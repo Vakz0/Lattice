@@ -1,5 +1,7 @@
 import { registerActivityIpc } from './activityIpc'
 import { registerConfigIpc } from './configIpc'
+import { registerCoursesIpc } from './coursesIpc'
+import { registerTaskbarIpc } from './taskbarIpc'
 import { registerFocusIpc } from './focusIpc'
 import { registerNotionIpc } from './notionIpc'
 import { registerStatsIpc } from './statsIpc'
@@ -18,5 +20,7 @@ export function registerAllIpc(deps: IpcDeps): void {
   registerStatsIpc(deps)
   registerActivityIpc(deps)
   registerFocusIpc(deps)
+  registerCoursesIpc(deps)
+  registerTaskbarIpc(deps)
   registerUpdatesIpc()
 }

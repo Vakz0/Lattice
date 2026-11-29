@@ -56,5 +56,8 @@
   "updates": {
     "autoDownload": false
   },
+  "courses": {
+    "icalUrl": ""
+  },
   "widgets": {}
 }

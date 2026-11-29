@@ -14,6 +14,10 @@ type TaskCardProps = {
   dragging?: boolean
   onDragStart?: (task: NotionTask, e: DragEvent) => void
   onDragEnd?: () => void
+  /** Shows a check circle (in place of the urgency dot) to complete the task. */
+  onToggleDone?: (task: NotionTask) => void
+  /** Effective done state (optimistic override included). */
+  done?: boolean
 }
 
 export function TaskCard({
@@ -25,13 +29,15 @@ export function TaskCard({
   dragging = false,
   onDragStart,
   onDragEnd,
+  onToggleDone,
+  done = task.done,
 }: TaskCardProps) {
   const suppressClick = useRef(false)
   const canDrag = !isStatic && Boolean(onDragStart && onDragEnd)
 
   return (
     <button
-      className={`cal-card no-drag${isStatic ? ' is-static' : ''}${dragging ? ' is-dragging' : ''}`}
+      className={`cal-card no-drag${isStatic ? ' is-static' : ''}${dragging ? ' is-dragging' : ''}${done ? ' is-done' : ''}`}
       type="button"
       draggable={canDrag}
       onDragStart={
@@ -70,10 +76,26 @@ export function TaskCard({
       style={task.importanceBg ? { background: task.importanceBg } : undefined}
     >
       <span className="cal-card-title">
-        <span
-          className="cal-dot"
-          style={task.urgencyColor ? { background: task.urgencyColor } : undefined}
-        />
+        {onToggleDone ? (
+          <span
+            className={`cal-check${done ? ' is-checked' : ''}`}
+            role="checkbox"
+            aria-checked={done}
+            aria-label={done ? 'Marquer non terminée' : 'Marquer terminée'}
+            title={done ? 'Marquer non terminée' : 'Marquer terminée'}
+            style={task.urgencyColor ? { ['--check-color' as string]: task.urgencyColor } : undefined}
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation()
+              onToggleDone(task)
+            }}
+          />
+        ) : (
+          <span
+            className="cal-dot"
+            style={task.urgencyColor ? { background: task.urgencyColor } : undefined}
+          />
+        )}
         {task.title}
       </span>
       {task.tag ? <Pill label={task.tag} color={task.tagColor ?? '#c4a484'} size="sm" /> : null}

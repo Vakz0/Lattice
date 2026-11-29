@@ -13,6 +13,8 @@ export function TasksWidget() {
     hiddenIds,
     actionError,
     openTaskContextMenu,
+    isTaskDone,
+    toggleTaskDone,
     menu,
   } = useTaskContextMenu({
     shellRef,
@@ -88,6 +90,8 @@ export function TasksWidget() {
             isStatic
             onOpen={setSelected}
             onContextMenu={openTaskContextMenu}
+            onToggleDone={(t) => void toggleTaskDone(t)}
+            done={isTaskDone(task)}
           >
             <span className="tasks-meta">
               <span>{formatFrShortDate(task.date)}</span>

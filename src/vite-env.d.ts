@@ -10,6 +10,9 @@ import type {
   AddTaskHoursResult,
   AppUpdateState,
   CatalogWidgetInfo,
+  CourseEventInput,
+  CourseMutationResult,
+  CoursesState,
   CreateTaskPayload,
   CreateTaskResult,
   DeleteTaskPayload,
@@ -24,8 +27,11 @@ import type {
   NotionTask,
   PublicConfig,
   ResolveFocusInterruptPayload,
+  SaveCoursesSettingsPayload,
+  SaveCoursesSettingsResult,
   StartFocusSessionPayload,
   SystemStats,
+  UpdateCourseEventPayload,
   UpdateTaskFieldPayload,
   UpdateTaskFieldResult,
   WidgetUpdateInfo,
@@ -33,6 +39,7 @@ import type {
 } from '../shared/types'
 
 export type {
+  CourseEventInput,
   ActivityBrowserDetail,
   ActivityCategory,
   ActivityCategoryMutationResult,
@@ -52,6 +59,8 @@ export type {
   AddTaskHoursResult,
   AppUpdateState,
   CatalogWidgetInfo,
+  CourseEvent,
+  CoursesState,
   CreateTaskPayload,
   CreateTaskResult,
   DeleteTaskPayload,
@@ -68,6 +77,8 @@ export type {
   NotionTask,
   PublicConfig,
   ResolveFocusInterruptPayload,
+  SaveCoursesSettingsPayload,
+  SaveCoursesSettingsResult,
   StartFocusSessionPayload,
   SystemStats,
   UpdateTaskFieldPayload,
@@ -188,6 +199,18 @@ export interface LatticeApi {
   onWidgetsChanged: (cb: (widgets: CatalogWidgetInfo[]) => void) => () => void
   onAppUpdateStatus: (cb: (state: AppUpdateState) => void) => () => void
   onWidgetUpdateStatus: (cb: (state: WidgetUpdatesState) => void) => () => void
+  getCourses: () => Promise<CoursesState>
+  refreshCourses: () => Promise<CoursesState>
+  saveCoursesSettings: (payload: SaveCoursesSettingsPayload) => Promise<SaveCoursesSettingsResult>
+  onCoursesUpdated: (cb: (state: CoursesState) => void) => () => void
+  addCourseEvent: (input: CourseEventInput) => Promise<CourseMutationResult>
+  updateCourseEvent: (payload: UpdateCourseEventPayload) => Promise<CourseMutationResult>
+  deleteCourseEvent: (id: string) => Promise<CourseMutationResult>
+  resetCourseEvent: (id: string) => Promise<CourseMutationResult>
+  toggleTaskbarFlyout: () => Promise<void>
+  hideTaskbarFlyout: () => Promise<void>
+  openCalendarFromTaskbar: () => Promise<void>
+  onTaskbarFlyoutShown: (cb: () => void) => () => void
 }
 
 declare global {

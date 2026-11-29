@@ -25,6 +25,8 @@
 
 - **Catalogue** — shell vide au premier lancement ; activez Calendrier, Tâches, Activité depuis le systray
 - **Notion** — calendrier semaine + tâches ouvertes sur le bureau (mode démo sans token)
+- **Barre des tâches** — vos prochaines tâches (et le prochain cours) dans la barre des tâches Windows, à la place de la météo — [guide](docs/fr/taskbar-courses.md)
+- **Emploi du temps** — cours iCal / ADE dans le calendrier et la barre des tâches
 - **Activité** — temps focus local par app/catégorie (travail, divertissement, catégories custom comme Finance…) avec export CSV/JSON ; [extension média](extensions/lattice-media/README.md) optionnelle pour éviter l’AFK pendant une vidéo — [guide](docs/fr/activity.md)
 - **Mises à jour** — installateur NSIS via GitHub Releases ; vérification au démarrage + boutons dans Paramètres (app et widgets externes)
 
@@ -80,6 +82,7 @@ Publier une version : tag `vX.Y.Z` → workflow GitHub Actions (voir [docs/fr/de
 | | English | Français |
 | --- | --- | --- |
 | Notion | [notion.md](docs/en/notion.md) | [notion.md](docs/fr/notion.md) |
+| Barre des tâches & EDT | [taskbar-courses.md](docs/en/taskbar-courses.md) | [taskbar-courses.md](docs/fr/taskbar-courses.md) |
 | Activité | [activity.md](docs/en/activity.md) | [activity.md](docs/fr/activity.md) |
 | Développement | [development.md](docs/en/development.md) | [development.md](docs/fr/development.md) |
 | Décisions | [decisions.md](docs/en/decisions.md) | [decisions.md](docs/fr/decisions.md) |

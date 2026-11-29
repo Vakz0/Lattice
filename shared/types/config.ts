@@ -1,6 +1,7 @@
 /** Config app, fenêtres, réglages publics. */
 
 import type { WidgetState } from '../widget'
+import type { CoursesSettings } from './courses'
 import type {
   ProjectSourceConfig,
   TaskPropertyMapping,
@@ -39,6 +40,8 @@ export interface AppConfig {
   /** Positions / tailles des fenêtres par id de widget */
   windows?: Record<string, WindowBounds>
   updates?: UpdatesConfig
+  /** Emploi du temps iCal (ADE…). */
+  courses?: CoursesSettings
 }
 
 export interface PublicConfig {
@@ -56,4 +59,8 @@ export interface PublicConfig {
   /** Secondary sources count (edited via config.json). */
   projectSourcesCount: number
   updates: UpdatesConfig
+  /** True when a timetable feed URL is stored (the URL itself stays private). */
+  coursesConfigured: boolean
+  /** Host of the stored feed (ex. `ade-outils.insa-lyon.fr`), for display only. */
+  coursesHost: string | null
 }

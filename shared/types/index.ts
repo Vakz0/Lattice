@@ -86,3 +86,17 @@ export type {
   ActivityCorrectionResult,
 } from './activity'
 export { BUILTIN_CATEGORIES } from './activity'
+
+export type {
+  CourseKind,
+  CourseEvent,
+  CourseEdit,
+  CourseUserData,
+  CourseEventInput,
+  UpdateCourseEventPayload,
+  CourseMutationResult,
+  CoursesSettings,
+  CoursesState,
+  SaveCoursesSettingsPayload,
+  SaveCoursesSettingsResult,
+} from './courses'

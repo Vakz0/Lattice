@@ -417,6 +417,65 @@
   margin-right: 5px;
 }
 
+.cal-check {
+  --check-color: var(--task-dot);
+  position: relative;
+  display: inline-block;
+  vertical-align: -1px;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px solid var(--check-color);
+  background: color-mix(in srgb, var(--check-color) 35%, transparent);
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    transform 0.12s ease;
+}
+
+/* Wider hit area than the 10 px circle. */
+.cal-check::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+
+.cal-check:hover {
+  background: transparent;
+  transform: scale(1.25);
+}
+
+.cal-check:hover::after,
+.cal-check.is-checked::after {
+  content: '';
+  position: absolute;
+  left: 2.5px;
+  top: 0.5px;
+  width: 2.5px;
+  height: 5px;
+  border: solid var(--check-color);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+.cal-check.is-checked {
+  background: var(--check-color);
+}
+
+.cal-check.is-checked::after {
+  border-color: #1f1f1f;
+}
+
+.cal-card.is-done {
+  opacity: 0.55;
+}
+
+.cal-card.is-done .cal-card-title {
+  text-decoration: line-through;
+}
+
 .cal-tag {
   font-size: 10px;
   font-weight: 600;
@@ -500,3 +559,496 @@
   font-weight: 600;
 }
 
+
+/* Emploi du temps (cours iCal / ADE) — puces compactes au-dessus des tâches.
+   Couleur d’accent par type de séance via data-kind. */
+.cal-courses-toggle {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.cal-cell-courses {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.course-chip {
+  --course-accent: #8a8f98;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 5px;
+  row-gap: 1px;
+  padding: 3px 6px 3px 7px;
+  border-radius: 4px;
+  border-left: 3px solid var(--course-accent);
+  background: color-mix(in srgb, var(--course-accent) 13%, var(--cal-cell-bg, #1f1f1f));
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--text);
+  min-width: 0;
+  flex-shrink: 0;
+  cursor: default;
+}
+
+.course-chip[data-kind='CM'] { --course-accent: #5b8def; }
+.course-chip[data-kind='TD'] { --course-accent: #4fae84; }
+.course-chip[data-kind='TP'] { --course-accent: #d7954a; }
+.course-chip[data-kind='EV'] { --course-accent: #e0605a; }
+.course-chip[data-kind='PR'] { --course-accent: #a07ee0; }
+.course-chip[data-kind='EDT'] { --course-accent: #8a8f98; }
+
+.course-chip-time {
+  font-weight: 700;
+  color: var(--course-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.course-chip-title {
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+}
+
+.course-chip-meta {
+  display: flex;
+  gap: 5px;
+  width: 100%;
+  font-size: 9.5px;
+  color: var(--text-55);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.course-chip-room {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.course-chip.is-compact {
+  flex-wrap: nowrap;
+  padding: 2px 5px 2px 6px;
+  font-size: 10px;
+}
+
+.course-chip.is-slot {
+  background: transparent;
+  border-left-style: dashed;
+  color: var(--text-55);
+}
+
+.course-chip.is-past {
+  opacity: 0.5;
+}
+
+.course-chip.is-live {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--course-accent) 70%, transparent);
+}
+
+@container calshell ((max-height: 620px) or (max-width: 900px)) {
+  .course-chip {
+    font-size: 10px;
+    padding: 2px 5px 2px 6px;
+  }
+
+  .course-chip-meta {
+    font-size: 9px;
+  }
+}
+
+/* Semaine + emploi du temps : tâches en bandeau, puis cours sur une frise
+   horaire (positionnés à leur vraie heure, les trous restent visibles).
+   Couleurs = mêmes accents que les puces (.course-chip). */
+/* The whole week scrolls (not each day's task band): the row fills the
+   view when it fits and grows past it when a day has many tasks. */
+.cal-grid-week.has-timeline {
+  /* Day head / hour timeline / task band, shared by every day (subgrid)
+     so timelines line up and the band takes its real height. */
+  grid-template-rows: auto minmax(max(220px, 58cqh), 1fr) auto;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.cal-grid-week.has-timeline:hover {
+  scrollbar-color: var(--scrollbar-idle) transparent;
+}
+
+.cal-grid-week.has-timeline::-webkit-scrollbar {
+  width: 6px;
+}
+
+.cal-grid-week.has-timeline::-webkit-scrollbar-track,
+.cal-grid-week.has-timeline::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: var(--radius-pill);
+}
+
+.cal-grid-week.has-timeline:hover::-webkit-scrollbar-thumb {
+  background: var(--scrollbar);
+}
+
+.cal-grid-week.has-timeline .cal-cell {
+  grid-row: span 3;
+  display: grid;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+}
+
+.cal-grid-week.has-timeline .cal-cell-cards.is-band {
+  overflow: visible;
+  margin-top: 4px;
+  padding-bottom: 2px;
+}
+
+.cal-timeline {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  /* Faint hour lines, no labels. */
+  background-image: linear-gradient(to bottom, var(--cal-line) 1px, transparent 1px);
+  background-size: 100% calc(100% / var(--tl-hours, 10));
+  border-top: 1px solid var(--cal-line);
+}
+
+.course-block {
+  --course-accent: #8a8f98;
+  position: absolute;
+  box-sizing: border-box;
+  padding: 2px 5px 2px 6px;
+  border: 1px solid var(--cal-cell-bg, #1f1f1f);
+  border-left: 3px solid var(--course-accent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--course-accent) 13%, var(--cal-cell-bg, #1f1f1f));
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow: hidden;
+  font-size: 10.5px;
+  line-height: 1.2;
+  color: var(--text);
+  cursor: default;
+}
+
+.course-block[data-kind='CM'] { --course-accent: #5b8def; }
+.course-block[data-kind='TD'] { --course-accent: #4fae84; }
+.course-block[data-kind='TP'] { --course-accent: #d7954a; }
+.course-block[data-kind='EV'] { --course-accent: #e0605a; }
+.course-block[data-kind='PR'] { --course-accent: #a07ee0; }
+.course-block[data-kind='EDT'] { --course-accent: #8a8f98; }
+
+.course-block-title {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.course-block-time {
+  font-weight: 600;
+  color: var(--course-accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.course-block-meta {
+  font-size: 9.5px;
+  color: var(--text-55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.course-block.is-slot {
+  background: transparent;
+  border-left-style: dashed;
+  color: var(--text-55);
+}
+
+.course-block.is-past {
+  opacity: 0.5;
+}
+
+.course-block.is-live {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--course-accent) 70%, transparent);
+}
+
+.cal-timeline-now {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 2px solid var(--cal-today);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.cal-timeline-now::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: -5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cal-today);
+}
+
+/* Layout by the block's real height, not its duration: a 1 h CM in a
+   tall window still shows its room. Each extra line appears once it fits. */
+.course-block {
+  container-type: size;
+  container-name: courseblock;
+}
+
+.course-block-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+/* One line: title + time side by side. */
+@container courseblock (max-height: 25px) {
+  .course-block-inner {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 5px;
+  }
+
+  .course-block-title {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .course-block-time {
+    flex-shrink: 0;
+    font-size: 9.5px;
+  }
+}
+
+/* Two lines: title + time. */
+@container courseblock (max-height: 39px) {
+  .course-block-task,
+  .course-block-meta {
+    display: none;
+  }
+}
+
+/* Three lines: room/type, or the linked task when there is one. */
+@container courseblock (min-height: 40px) and (max-height: 51px) {
+  .course-block-task ~ .course-block-meta {
+    display: none;
+  }
+}
+
+
+.cal-timeline {
+  cursor: crosshair;
+}
+
+.course-block {
+  cursor: pointer;
+}
+
+.course-block:hover {
+  filter: brightness(1.18);
+}
+
+.course-block.is-custom {
+  border-style: solid;
+  border-left-width: 3px;
+  border-color: color-mix(in srgb, var(--course-accent) 35%, transparent);
+  border-left-color: var(--course-accent);
+}
+
+.course-block-edited {
+  color: var(--course-accent);
+}
+
+.course-block-task {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  text-align: left;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--text);
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.course-block-task:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+.cal-timeline-selection {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  z-index: 3;
+  border-radius: 4px;
+  border: 1px dashed color-mix(in srgb, var(--status-live) 70%, transparent);
+  background: color-mix(in srgb, var(--status-live) 18%, transparent);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text);
+  padding: 2px 5px;
+  pointer-events: none;
+}
+
+/* Éditeur de créneau (modal dans le calendrier). */
+.course-editor-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.course-editor {
+  width: min(360px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  padding: 14px;
+  border-radius: 10px;
+  background: #242424;
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-family: var(--font);
+}
+
+.course-editor-head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.course-editor-day {
+  font-size: 11.5px;
+  color: var(--text-55);
+}
+
+.course-editor-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.course-editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-55);
+}
+
+.course-editor-field input,
+.course-editor-field select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  color-scheme: dark;
+}
+
+.course-editor-field input:focus,
+.course-editor-field select:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--status-live) 60%, transparent);
+}
+
+.course-editor-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-45);
+}
+
+.course-editor-error {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--danger-text);
+}
+
+.course-editor-task-done {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: -4px;
+}
+
+.course-editor-task-done p {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text);
+}
+
+.course-editor-btn.is-success {
+  color: var(--status-live);
+}
+
+.course-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.course-editor-spacer {
+  flex: 1;
+}
+
+.course-editor-btn {
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--hover-bg);
+}
+
+.course-editor-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+.course-editor-btn.is-primary {
+  color: #10241a;
+  background: var(--status-live);
+}
+
+.course-editor-btn.is-primary:hover:not(:disabled) {
+  color: #10241a;
+  background: color-mix(in srgb, var(--status-live) 85%, white);
+}
+
+.course-editor-btn.is-danger {
+  color: var(--danger-text);
+}
+
+.course-editor-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

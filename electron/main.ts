@@ -30,6 +30,8 @@ import { registerAllIpc } from './ipc'
 import { createFocusInterruptController } from './focus/interruptWindow'
 import { createPowerModeController } from './powerMode'
 import { createWidgetLifecycle } from './widgets/lifecycle'
+import { createCoursesService } from './courses'
+import { createTaskbarController } from './taskbar'
 import { createCatalogWindowController } from './windows/catalogWindow'
 import { createWidgetWindowController } from './windows/createWidgetWindow'
 import { toPublicConfig } from './bootstrap/publicConfig'
@@ -84,6 +86,14 @@ const {
   refreshStats,
 } = refresh
 
+const courses = createCoursesService({ getConfig: () => config })
+
+function syncCoursesService(): void {
+  const needed = hasService('courses')
+  if (needed && !courses.isRunning()) void courses.start()
+  else if (!needed && courses.isRunning()) courses.stop()
+}
+
 const power = createPowerModeController({
   getConfig: () => config,
   windows,
@@ -94,8 +104,14 @@ const power = createPowerModeController({
   hasService,
   refreshNotion,
   refreshStats,
+  onResume: () => courses.onResume(),
 })
 powerRef.current = power
+
+const taskbar = createTaskbarController({
+  windows,
+  applyPowerMode: (force) => power.applyPowerMode(force),
+})
 
 const widgetWindows = createWidgetWindowController({
   getConfig: () => config,
@@ -121,6 +137,8 @@ const lifecycle = createWidgetLifecycle({
   isEnabled,
   hasService,
   createWidgetWindow: widgetWindows.createWidgetWindow,
+  createTaskbarWindow: taskbar.createStrip,
+  syncCoursesService,
   getTasksCache: () => tasksCache,
   setTasksCache: (tasks) => {
     tasksCache = tasks
@@ -195,6 +213,23 @@ function setupTray(): void {
   })
 }
 
+/** Taskbar strip click: bring the Calendar forward (enable it on first use). */
+async function openCalendar(): Promise<void> {
+  taskbar.hideFlyout()
+  if (!isEnabled('calendar')) {
+    await lifecycle.enableWidget('calendar')
+  } else {
+    widgetWindows.showWidget('calendar')
+  }
+  const win = windows.calendar
+  if (!win || win.isDestroyed()) return
+  if (win.isMinimized()) win.restore()
+  if (!win.webContents.isLoading()) {
+    win.show()
+    win.focus()
+  }
+}
+
 function applyLaunchAtStartup(): void {
   app.setLoginItemSettings({
     openAtLogin: config.launchAtStartup,
@@ -229,6 +264,10 @@ function registerIpc(): void {
     hideFocusInterruptWindow: focusInterrupt.hideFocusInterruptWindow,
     notionWidgetIds,
     sendTo,
+    courses,
+    toggleTaskbarFlyout: taskbar.toggleFlyout,
+    hideTaskbarFlyout: taskbar.hideFlyout,
+    openCalendar,
   })
 }
 
@@ -273,6 +312,7 @@ app.whenReady().then(async () => {
   await lifecycle.bootEnabledWidgets()
   widgetWindows.setupDisplayListeners()
   lifecycle.syncActivityService()
+  syncCoursesService()
 
   void getSystemStats({ includeTemp: false }).then(() => {
     void refreshStats(false)
@@ -305,5 +345,7 @@ app.on('before-quit', () => {
   power.clearPowerTimer()
   stopTaskReminders()
   widgetWindows.clearBoundsTimers()
+  courses.stop()
+  taskbar.destroy()
   if (isActivityTrackerRunning()) stopActivityTracker()
 })

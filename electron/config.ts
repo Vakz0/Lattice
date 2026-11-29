@@ -153,6 +153,10 @@ async function mergeUserDataOverlays(
   if (userRaw.projectSources?.length && !next.projectSources?.length) {
     next = { ...next, projectSources: userRaw.projectSources }
   }
+  // Timetable link is set from Settings (userData) — keep it unless the file overrides it.
+  if (userRaw.courses?.icalUrl && !raw.courses?.icalUrl) {
+    next = { ...next, courses: { ...userRaw.courses } }
+  }
   return next
 }
 

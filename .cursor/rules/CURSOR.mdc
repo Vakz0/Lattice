@@ -44,7 +44,8 @@ Prefer `npm test` for focused loops. No ESLint/Prettier — TypeScript `strict` 
 - Fresh install is an empty **shell**; widgets are enabled from the Catalog (enabled ≠ tray visible).
 - Activity is **foreground-only**, local under `%APPDATA%\lattice-desk\activity\`.
 - Focus session time is attributed **locally** (Notion page id on segments). Ending a session also increments the mapped Notion Number `hoursWorked` (`Temps de travail`) when configured (see D28).
-- Builtin widgets today: `calendar`, `tasks`, `activity` (+ internal `catalog`, `focus-interrupt`). The old `monitor` widget is gone; `system-stats` / `temp-daemon` remain as service ids for external widgets / tray stats only.
+- Builtin widgets today: `calendar`, `tasks`, `activity`, `taskbar` (+ internal `catalog`, `focus-interrupt`, `taskbar-flyout`). `taskbar` is the only `placement: 'taskbar'` widget (D29); its windows are owned by `electron/taskbar/`, not `createWidgetWindow`.
+- Timetable = service `courses` (D30): parsing stays pure in `shared/ical.ts` / `shared/courses.ts`; never expose `courses.icalUrl` to the renderer. The old `monitor` widget is gone; `system-stats` / `temp-daemon` remain as service ids for external widgets / tray stats only.
 
 ## Docs map
 
@@ -54,5 +55,6 @@ Prefer `npm test` for focused loops. No ESLint/Prettier — TypeScript `strict` 
 | Development | `docs/en/development.md` | `docs/fr/development.md` |
 | Activity | `docs/en/activity.md` | `docs/fr/activity.md` |
 | Notion | `docs/en/notion.md` | `docs/fr/notion.md` |
+| Taskbar & timetable | `docs/en/taskbar-courses.md` | `docs/fr/taskbar-courses.md` |
 
 When you correct a recurring mistake or discover a durable insight, append a dated note to `.cursor/memory/LEARNINGS.mdc`. Active blockers → `.cursor/memory/BLOCKERS.mdc`.

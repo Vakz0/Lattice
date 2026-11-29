@@ -1,9 +1,11 @@
 import type { DragEvent, MouseEvent as ReactMouseEvent } from 'react'
 import { toIsoDate } from '../../hooks'
-import type { NotionTask } from '../../vite-env'
+import type { CourseEvent, NotionTask } from '../../vite-env'
+import { CourseChip } from '../courses/CourseChip'
 import { TaskCard } from '../TaskCard'
 import { dayLabel } from './dateLabels'
 import { DayComposer } from './DayComposer'
+import { DayTimeline } from './DayTimeline'
 
 /** Nombre de cartes fantômes par jour, pour une grille de chargement à l’allure naturelle. */
 const SKELETON_COUNTS = [1, 2, 0, 1, 2, 1, 0]
@@ -11,9 +13,15 @@ const SKELETON_COUNTS = [1, 2, 0, 1, 2, 1, 0]
 export function DayCell({
   day,
   tasks,
+  courses = [],
+  compactCourses = false,
+  nowIso,
+  timeline,
   todayIso,
   onOpen,
   onTaskContextMenu,
+  onToggleDone,
+  isTaskDone,
   loading,
   dropTarget,
   draggingId,
@@ -30,9 +38,24 @@ export function DayCell({
 }: {
   day: Date
   tasks: NotionTask[]
+  /** Timetable sessions of that day (already sorted). */
+  courses?: CourseEvent[]
+  /** Month view: one-line chips. */
+  compactCourses?: boolean
+  nowIso?: string
+  /** Week view: courses on an hour timeline, tasks underneath. */
+  timeline?: {
+    startHour: number
+    endHour: number
+    tasksById: Map<string, NotionTask>
+    onEditCourse: (event: CourseEvent) => void
+    onCreateRange: (day: Date, startMin: number, endMin: number) => void
+  }
   todayIso: string
   onOpen: (task: NotionTask) => void
   onTaskContextMenu: (task: NotionTask, e: ReactMouseEvent) => void
+  onToggleDone: (task: NotionTask) => void
+  isTaskDone: (task: NotionTask) => boolean
   loading?: boolean
   dropTarget: boolean
   draggingId: string | null
@@ -72,7 +95,27 @@ export function DayCell({
           {isToday ? day.getDate() : dayLabel(day)}
         </span>
       </div>
-      <div className="cal-cell-cards">
+      {timeline ? (
+        <DayTimeline
+          courses={courses}
+          startHour={timeline.startHour}
+          endHour={timeline.endHour}
+          nowIso={nowIso ?? new Date().toISOString()}
+          isToday={isToday}
+          tasksById={timeline.tasksById}
+          onEditCourse={timeline.onEditCourse}
+          onCreateRange={(from, to) => timeline.onCreateRange(day, from, to)}
+          onOpenTask={onOpen}
+        />
+      ) : null}
+      <div className={`cal-cell-cards${timeline ? ' is-band' : ''}`}>
+        {!timeline && courses.length ? (
+          <div className="cal-cell-courses">
+            {courses.map((event) => (
+              <CourseChip key={event.id} event={event} compact={compactCourses} now={nowIso} />
+            ))}
+          </div>
+        ) : null}
         {loading
           ? Array.from({ length: skeletonCount }, (_, i) => (
               <span className="skeleton cal-card-skeleton" key={`skeleton-${i}`} aria-hidden />
@@ -83,6 +126,8 @@ export function DayCell({
                 task={task}
                 onOpen={onOpen}
                 onContextMenu={onTaskContextMenu}
+                onToggleDone={onToggleDone}
+                done={isTaskDone(task)}
                 dragging={draggingId === task.id}
                 onDragStart={onDragStart}
                 onDragEnd={onDragEnd}

@@ -6,8 +6,11 @@ import {
   type DragEvent,
 } from 'react'
 import { addDays, startOfWeek, toIsoDate, useTasks } from '../hooks'
-import type { NotionTask } from '../vite-env'
+import type { CourseEvent, NotionTask } from '../vite-env'
+import { CourseEditor, type CourseEditorTarget } from './calendar/CourseEditor'
 import { DayCell } from './calendar/DayCell'
+import { timelineRange } from '../../shared/courses'
+import { useCourses } from './courses/useCourses'
 import { monthLong, monthShort, monthTitleOf } from './calendar/dateLabels'
 import { useTaskContextMenu } from './TaskContextMenu'
 import { TaskDetailPanel } from './TaskDetailPanel'
@@ -27,9 +30,24 @@ const TITLE_VISIBILITY_PX = 40
 /** Distance du bas du scroll à partir de laquelle on précharge plus de semaines. */
 const PREFETCH_THRESHOLD_PX = 240
 const DND_MIME = 'application/x-lattice-task'
+const SHOW_COURSES_KEY = 'lattice.calendar.showCourses'
+/** Re-render cadence so the live course highlight follows the clock. */
+const NOW_TICK_MS = 60_000
+
+function readShowCourses(): boolean {
+  try {
+    return localStorage.getItem(SHOW_COURSES_KEY) !== '0'
+  } catch {
+    return true
+  }
+}
 
 export function CalendarWidget() {
   const { tasks, error, loading, config, refresh } = useTasks()
+  const courses = useCourses()
+  const [showCourses, setShowCourses] = useState(readShowCourses)
+  const [nowIso, setNowIso] = useState(() => new Date().toISOString())
+  const [courseEditor, setCourseEditor] = useState<CourseEditorTarget | null>(null)
   const [view, setView] = useState<CalendarView>('week')
   const [weekOffset, setWeekOffset] = useState(0)
   const [weeksAhead, setWeeksAhead] = useState(WEEKS_INITIAL)
@@ -47,14 +65,34 @@ export function CalendarWidget() {
     actionError,
     setActionError,
     openTaskContextMenu,
+    isTaskDone,
+    toggleTaskDone,
     menu,
   } = useTaskContextMenu({
     shellRef,
     tasks,
-    menuSize: { width: 168, height: 84 },
+    menuSize: { width: 168, height: 112 },
     onOpen: setSelected,
   })
 
+  useEffect(() => {
+    const id = window.setInterval(() => setNowIso(new Date().toISOString()), NOW_TICK_MS)
+    return () => window.clearInterval(id)
+  }, [])
+
+  function toggleCourses() {
+    setShowCourses((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem(SHOW_COURSES_KEY, next ? '1' : '0')
+      } catch {
+        // storage unavailable — keep the in-memory choice
+      }
+      return next
+    })
+  }
+
+  const coursesVisible = courses.configured && showCourses
   const todayIso = toIsoDate(new Date())
   const currentWeekStart = useMemo(() => startOfWeek(new Date()), [])
 
@@ -117,10 +155,17 @@ export function CalendarWidget() {
     })
   }, [tasks])
 
+  /** Tasks attached to a timetable slot already show inside that slot. */
+  const linkedTaskIds = useMemo(() => {
+    const ids = new Set<string>()
+    if (coursesVisible) for (const e of courses.events) if (e.taskId) ids.add(e.taskId)
+    return ids
+  }, [coursesVisible, courses.events])
+
   const byDay = useMemo(() => {
     const map = new Map<string, NotionTask[]>()
     for (const task of tasks) {
-      if (hiddenIds[task.id]) continue
+      if (hiddenIds[task.id] || linkedTaskIds.has(task.id)) continue
       const date = dateOverrides[task.id] ?? task.date
       if (!date) continue
       const viewTask = date === task.date ? task : { ...task, date }
@@ -129,7 +174,7 @@ export function CalendarWidget() {
       else map.set(date, [viewTask])
     }
     return map
-  }, [tasks, dateOverrides, hiddenIds])
+  }, [tasks, dateOverrides, hiddenIds, linkedTaskIds])
 
   const scrollToToday = (smooth: boolean) => {
     const el = scrollRef.current
@@ -269,6 +314,30 @@ export function CalendarWidget() {
     }
   }
 
+  // All hooks must run before the early return below (detail panel).
+  /** Week view with courses: hour timeline spanning this week's sessions. */
+  const weekTimeline = useMemo(() => {
+    if (!coursesVisible || view !== 'week') return null
+    const events = weekDays.flatMap((d) => courses.byDay.get(toIsoDate(d)) ?? [])
+    return timelineRange(events)
+  }, [coursesVisible, view, weekDays, courses.byDay])
+
+  const tasksById = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks])
+
+  const timelineProps = useMemo(
+    () =>
+      weekTimeline
+        ? {
+            ...weekTimeline,
+            tasksById,
+            onEditCourse: (event: CourseEvent) => setCourseEditor({ mode: 'edit', event }),
+            onCreateRange: (day: Date, startMin: number, endMin: number) =>
+              setCourseEditor({ mode: 'new', day, startMin, endMin }),
+          }
+        : undefined,
+    [weekTimeline, tasksById],
+  )
+
   if (selected) {
     return (
       <div className="widget-shell">
@@ -291,9 +360,15 @@ export function CalendarWidget() {
         key={iso}
         day={day}
         tasks={byDay.get(iso) ?? []}
+        courses={coursesVisible ? courses.byDay.get(iso) : undefined}
+        compactCourses={view === 'month'}
+        timeline={view === 'week' ? timelineProps : undefined}
+        nowIso={nowIso}
         todayIso={todayIso}
         onOpen={setSelected}
         onTaskContextMenu={openTaskContextMenu}
+        onToggleDone={(task) => void toggleTaskDone(task)}
+        isTaskDone={isTaskDone}
         loading={showLoading}
         dropTarget={dropDay === iso}
         draggingId={draggingId}
@@ -320,6 +395,23 @@ export function CalendarWidget() {
         <h1 className="cal-title">{view === 'week' ? weekTitle : monthTitle}</h1>
         <div className="header-actions no-drag">
           {config?.demoMode ? <span className="badge-demo">Démo</span> : null}
+          {courses.configured ? (
+            <button
+              type="button"
+              className={`cal-view-btn cal-courses-toggle${showCourses ? ' is-active' : ''}`}
+              onClick={toggleCourses}
+              aria-pressed={showCourses}
+              title={
+                courses.error
+                  ? `Emploi du temps : ${courses.error}`
+                  : showCourses
+                    ? 'Masquer les cours'
+                    : 'Afficher les cours'
+              }
+            >
+              Cours{courses.error ? ' ⚠' : ''}
+            </button>
+          ) : null}
           <div className="cal-view-toggle" role="tablist">
             <button
               type="button"
@@ -362,7 +454,10 @@ export function CalendarWidget() {
           <button
             className="icon-btn"
             type="button"
-            onClick={() => void refresh()}
+            onClick={() => {
+              void refresh()
+              if (courses.configured) void window.lattice.refreshCourses()
+            }}
             aria-label="Rafraîchir"
           >
             ↻
@@ -386,7 +481,11 @@ export function CalendarWidget() {
       ) : null}
 
       {view === 'week' ? (
-        <div className="cal-grid cal-grid-week">{weekDays.map(renderDay)}</div>
+        <div
+          className={`cal-grid cal-grid-week${weekTimeline ? ' has-timeline' : ''}`}
+        >
+          {weekDays.map(renderDay)}
+        </div>
       ) : (
         <div className="cal-scroll" ref={scrollRef} onScroll={handleScroll}>
           {weeks.map(({ days, label }) => {
@@ -406,6 +505,15 @@ export function CalendarWidget() {
       )}
 
       {menu}
+      {courseEditor ? (
+        <CourseEditor
+          target={courseEditor}
+          tasks={tasks}
+          isTaskDone={isTaskDone}
+          onToggleTaskDone={toggleTaskDone}
+          onClose={() => setCourseEditor(null)}
+        />
+      ) : null}
     </div>
   )
 }

@@ -11,10 +11,10 @@ const BUILTIN_WIDGETS: WidgetDefinition[] = [
     id: 'calendar',
     label: 'Calendrier',
     description:
-      'Vue semaine des tâches Notion datées (base principale + sources secondaires). Cliquez une carte pour le détail.',
+      'Vue semaine des tâches Notion datées (base principale + sources secondaires) et de vos cours (emploi du temps iCal / ADE). Cliquez une carte pour le détail.',
     source: 'builtin',
     placement: 'desktop',
-    services: ['notion'],
+    services: ['notion', 'courses'],
     defaultBounds: { width: 920, height: 420 },
     windowOptions: { resizable: true, alwaysOnTop: false },
   },
@@ -39,6 +39,17 @@ const BUILTIN_WIDGETS: WidgetDefinition[] = [
     services: ['activity-tracker'],
     defaultBounds: { width: 380, height: 520 },
     windowOptions: { resizable: true, alwaysOnTop: false },
+  },
+  {
+    id: 'taskbar',
+    label: 'Barre des tâches',
+    description:
+      'Vos prochaines tâches (et le prochain cours) directement dans la barre des tâches Windows, à la place de la météo. Clic : calendrier · clic droit : panneau.',
+    source: 'builtin',
+    placement: 'taskbar',
+    services: ['notion', 'courses'],
+    defaultBounds: { width: 236, height: 48 },
+    windowOptions: { resizable: false, alwaysOnTop: true },
   },
 ]
 

@@ -7,6 +7,7 @@ function sourceLabel(source: CatalogWidgetInfo['source']): string {
 }
 
 function placementLabel(placement: CatalogWidgetInfo['placement']): string {
+  if (placement === 'taskbar') return 'Barre des tâches'
   return placement === 'desktop' ? 'Bureau' : 'Pop-up'
 }
 

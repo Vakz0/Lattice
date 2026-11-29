@@ -7,6 +7,7 @@ import type {
   SystemStats,
 } from '../../shared/types'
 import type { WidgetServiceId } from '../../shared/widget'
+import type { CoursesService } from '../courses'
 
 export interface IpcDeps {
   getConfig: () => AppConfig
@@ -29,4 +30,9 @@ export interface IpcDeps {
   hideFocusInterruptWindow: () => void
   notionWidgetIds: () => string[]
   sendTo: (ids: string[], channel: string, payload: unknown) => void
+  courses: CoursesService
+  toggleTaskbarFlyout: () => void
+  hideTaskbarFlyout: () => void
+  /** Strip click: show + focus the Calendar widget (enables it if needed). */
+  openCalendar: () => Promise<void>
 }

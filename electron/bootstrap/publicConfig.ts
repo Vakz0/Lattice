@@ -6,6 +6,15 @@ import {
 } from '../config'
 import type { AppConfig, PublicConfig } from '../../shared/types'
 
+function feedHost(url: string | undefined): string | null {
+  if (!url?.trim()) return null
+  try {
+    return new URL(url).host
+  } catch {
+    return null
+  }
+}
+
 export function toPublicConfig(config: AppConfig): PublicConfig {
   return {
     refreshIntervalSeconds: config.refreshIntervalSeconds,
@@ -22,5 +31,7 @@ export function toPublicConfig(config: AppConfig): PublicConfig {
     },
     projectSourcesCount: config.projectSources?.length ?? 0,
     updates: getUpdatesConfig(config),
+    coursesConfigured: Boolean(config.courses?.icalUrl?.trim()),
+    coursesHost: feedHost(config.courses?.icalUrl),
   }
 }
