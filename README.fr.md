@@ -83,6 +83,7 @@ Publier une version : tag `vX.Y.Z` → workflow GitHub Actions (voir [docs/fr/de
 | --- | --- | --- |
 | Notion | [notion.md](docs/en/notion.md) | [notion.md](docs/fr/notion.md) |
 | Barre des tâches & EDT | [taskbar-courses.md](docs/en/taskbar-courses.md) | [taskbar-courses.md](docs/fr/taskbar-courses.md) |
+| Assistant IA (MCP) | [ai-mcp.md](docs/en/ai-mcp.md) | [ai-mcp.md](docs/fr/ai-mcp.md) |
 | Activité | [activity.md](docs/en/activity.md) | [activity.md](docs/fr/activity.md) |
 | Développement | [development.md](docs/en/development.md) | [development.md](docs/fr/development.md) |
 | Décisions | [decisions.md](docs/en/decisions.md) | [decisions.md](docs/fr/decisions.md) |

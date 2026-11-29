@@ -9,6 +9,7 @@ export type CourseEditorTarget =
 
 const KIND_OPTIONS: { value: string; label: string }[] = [
   { value: '', label: 'Autre (réunion, perso…)' },
+  { value: 'REV', label: 'Révision' },
   { value: 'CM', label: 'CM' },
   { value: 'TD', label: 'TD' },
   { value: 'TP', label: 'TP' },
@@ -70,6 +71,8 @@ export function CourseEditor({
   const [end, setEnd] = useState(hhmm(event ? minutesOf(event.end) : target.mode === 'new' ? target.endMin : 60))
   const [location, setLocation] = useState(event?.location ?? '')
   const [taskId, setTaskId] = useState(event?.taskId ?? '')
+  const [note, setNote] = useState(event?.note ?? '')
+  const [done, setDone] = useState(Boolean(event?.done))
   const [busy, setBusy] = useState<'save' | 'delete' | 'reset' | 'done' | null>(null)
   /** Completing the linked task asks for a confirmation first. */
   const [confirmDone, setConfirmDone] = useState(false)
@@ -126,7 +129,9 @@ export function CourseEditor({
       end: toIso(day, en),
       kind: kind || null,
       location: location || null,
+      note: note || null,
       taskId: taskId || null,
+      done,
     }
     void run('save', () =>
       event
@@ -192,6 +197,22 @@ export function CourseEditor({
               </option>
             ))}
           </select>
+        </label>
+
+        <label className="course-editor-field">
+          <span>Notes</span>
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            rows={2}
+            placeholder="Contenu de la séance, consignes…"
+            disabled={busy !== null}
+          />
+        </label>
+
+        <label className="course-editor-check">
+          <input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} disabled={busy !== null} />
+          <span>Séance faite</span>
         </label>
 
         {linkedTask ? (

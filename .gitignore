@@ -16,3 +16,4 @@ config.json
 Thumbs.db
 *.local
 
+dist-mcp/

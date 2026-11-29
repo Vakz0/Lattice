@@ -117,7 +117,7 @@ export function DayTimeline({
         return (
           <div
             key={event.id}
-            className={`course-block${event.isSlot ? ' is-slot' : ''}${live ? ' is-live' : ''}${past ? ' is-past' : ''}${event.isCustom ? ' is-custom' : ''}`}
+            className={`course-block${event.isSlot ? ' is-slot' : ''}${live ? ' is-live' : ''}${past ? ' is-past' : ''}${event.isCustom ? ' is-custom' : ''}${event.done ? ' is-done' : ''}`}
             data-kind={event.kind ?? 'other'}
             title={`${courseTooltip(event)}${task ? `\nTâche : ${task.title}` : ''}\n\nClic : modifier`}
             onPointerDown={(e) => e.stopPropagation()}
@@ -132,6 +132,7 @@ export function DayTimeline({
             {/* Lines shown according to the block's real height (container queries in calendar.css). */}
             <div className="course-block-inner">
             <span className="course-block-title">
+              {event.done ? <span className="course-block-done" aria-label="faite">✓ </span> : null}
               {event.edited ? <span className="course-block-edited" aria-label="modifié">✎ </span> : null}
               {shortCourseTitle(event)}
             </span>

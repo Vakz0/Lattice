@@ -1,6 +1,6 @@
 {
   "name": "lattice-desk",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "description": "Composable desktop widgets for Windows — Notion tasks/calendar, activity tracking",
   "main": "dist-electron/main.js",
   "author": "Bastien",
@@ -10,7 +10,7 @@
     "build:url": "dotnet publish tools/active-url/active-url.csproj -c Release -o tools/active-url/publish --nologo",
     "build:helpers": "npm run build:temp && npm run build:url",
     "dev": "npm run build:helpers && vite",
-    "build": "npm run build:helpers && tsc -p tsconfig.json --noEmit && vite build",
+    "build": "npm run build:helpers && tsc -p tsconfig.json --noEmit && vite build && npm run build:mcp",
     "preview": "vite preview",
     "start": "npm run build && electron .",
     "app": "electron .",
@@ -20,7 +20,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "verify": "npm test && npm run typecheck"
+    "verify": "npm test && npm run typecheck",
+    "build:mcp": "esbuild mcp/server.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist-mcp/lattice-mcp.cjs --log-level=warning"
   },
   "build": {
     "appId": "com.vakz.lattice-desk",
@@ -51,6 +52,10 @@
       {
         "from": "tools/active-url/publish",
         "to": "active-url"
+      },
+      {
+        "from": "dist-mcp",
+        "to": "mcp"
       }
     ],
     "asarUnpack": [

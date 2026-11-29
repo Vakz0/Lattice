@@ -28,6 +28,8 @@ export interface CourseEvent {
   isCustom?: boolean
   /** Créneau ADE modifié localement (titre, type, horaires…). */
   edited?: boolean
+  /** Séance marquée comme faite (suivi des révisions). */
+  done?: boolean
 }
 
 /** Modification locale d’un créneau ADE (clé = id/UID). Champs absents = valeur ADE. */
@@ -39,6 +41,7 @@ export interface CourseEdit {
   start?: string
   end?: string
   taskId?: string | null
+  done?: boolean
   /** Masquer ce créneau. */
   hidden?: boolean
 }
@@ -57,6 +60,7 @@ export interface CourseEventInput {
   location?: string | null
   note?: string | null
   taskId?: string | null
+  done?: boolean
 }
 
 /** Mise à jour depuis l’éditeur : `id` d’un créneau ADE ou ajouté. */

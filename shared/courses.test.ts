@@ -234,4 +234,14 @@ describe('course user edits', () => {
     })
     expect(merged.some((c) => c.id === 'ADE-3')).toBe(false)
   })
+  it('tracks the done flag on ADE edits and custom slots', () => {
+    const base = { start: physics.start, end: physics.end, title: physics.title, kind: physics.kind }
+    expect(diffCourseEdit(physics, { ...base, done: true })).toEqual({ done: true })
+    expect(diffCourseEdit(physics, { ...base, done: false })).toBeNull()
+    const merged = applyCourseUserData(feed, { edits: { 'ADE-1': { done: true } }, custom: [] })
+    expect(merged.find((c) => c.id === 'ADE-1')?.done).toBe(true)
+    const rev = makeCustomCourse('custom-2', { ...base, title: 'Révision', kind: 'REV', done: true })
+    expect(rev).toMatchObject({ kind: 'REV', done: true })
+    expect(makeCustomCourse('custom-3', { ...base, title: 'x' }).done).toBeUndefined()
+  })
 })

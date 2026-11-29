@@ -5,6 +5,7 @@
  * declares the `courses` service; does nothing until a feed URL is saved.
  */
 import { app } from 'electron'
+import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { errorMessage } from '../../shared/errors'
@@ -13,7 +14,7 @@ import { broadcastToAllWindows } from '../notify'
 import { applyCourseUserData } from '../../shared/courses'
 import type { CourseEventInput } from '../../shared/types'
 import { fetchCourseEvents } from './fetch'
-import { createCourseUserStore } from './userData'
+import { courseUserDataPath, createCourseUserStore } from './userData'
 
 /** Feed re-download cadence (timetables change rarely). */
 const REFRESH_EVERY_MS = 4 * 60 * 60 * 1000
@@ -58,7 +59,36 @@ export function createCoursesService(deps: { getConfig: () => AppConfig }) {
   let inFlight: Promise<CoursesState> | null = null
   let timer: NodeJS.Timeout | null = null
   let loadedSource: string | null = null
+  let watcher: fs.FSWatcher | null = null
+  let watchDebounce: NodeJS.Timeout | null = null
   const userStore = createCourseUserStore()
+
+  /**
+   * Picks up slots written by another process (the Lattice MCP server used by
+   * an AI assistant). Watches the folder: atomic writes replace the file.
+   */
+  function watchUserFile(): void {
+    if (watcher) return
+    const file = courseUserDataPath()
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      watcher = fs.watch(path.dirname(file), (_event, name) => {
+        if (name && String(name) !== path.basename(file)) return
+        if (watchDebounce) clearTimeout(watchDebounce)
+        watchDebounce = setTimeout(() => {
+          void userStore.reload().then((changed) => {
+            if (changed) push()
+          })
+        }, 200)
+      })
+      watcher.on('error', () => {
+        watcher?.close()
+        watcher = null
+      })
+    } catch (err) {
+      console.error('Courses user file watch failed', err)
+    }
+  }
 
   function feedUrl(): string | null {
     const url = deps.getConfig().courses?.icalUrl?.trim()
@@ -154,6 +184,7 @@ export function createCoursesService(deps: { getConfig: () => AppConfig }) {
     if (running) return
     running = true
     await userStore.ensureLoaded()
+    watchUserFile()
     const url = feedUrl()
     if (url) {
       await loadCache(url)
@@ -167,6 +198,10 @@ export function createCoursesService(deps: { getConfig: () => AppConfig }) {
     running = false
     if (timer) clearInterval(timer)
     timer = null
+    watcher?.close()
+    watcher = null
+    if (watchDebounce) clearTimeout(watchDebounce)
+    watchDebounce = null
   }
 
   /** Called after the user saves or removes the feed URL. */

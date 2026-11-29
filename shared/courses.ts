@@ -158,7 +158,7 @@ export function shortCourseTitle(event: Pick<CourseEvent, 'title' | 'code'>): st
   return event.code.replace(/-AV\d+$/i, '')
 }
 
-const EDIT_FIELDS = ['title', 'kind', 'location', 'note', 'start', 'end', 'taskId'] as const
+const EDIT_FIELDS = ['title', 'kind', 'location', 'note', 'start', 'end', 'taskId', 'done'] as const
 
 function sortByStart(events: CourseEvent[]): CourseEvent[] {
   return events.sort((a, b) =>
@@ -203,6 +203,7 @@ export function diffCourseEdit(original: CourseEvent, patch: CourseEventInput): 
   if (patch.start !== original.start) edit.start = patch.start
   if (patch.end !== original.end) edit.end = patch.end
   if ('taskId' in patch && norm(patch.taskId) !== norm(original.taskId ?? null)) edit.taskId = norm(patch.taskId)
+  if ('done' in patch && Boolean(patch.done) !== Boolean(original.done)) edit.done = Boolean(patch.done)
   return Object.keys(edit).length ? edit : null
 }
 
@@ -221,6 +222,7 @@ export function makeCustomCourse(id: string, input: CourseEventInput): CourseEve
     isSlot: false,
     taskId: input.taskId || null,
     isCustom: true,
+    ...(input.done ? { done: true } : {}),
   }
 }
 
