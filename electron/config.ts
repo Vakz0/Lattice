@@ -155,7 +155,10 @@ async function mergeUserDataOverlays(
   }
   // Timetable link is set from Settings (userData) — keep it unless the file overrides it.
   if (userRaw.courses?.icalUrl && !raw.courses?.icalUrl) {
-    next = { ...next, courses: { ...userRaw.courses } }
+    next = { ...next, courses: { ...next.courses, icalUrl: userRaw.courses.icalUrl } }
+  }
+  if (userRaw.courses?.syncDatabaseId && !raw.courses?.syncDatabaseId) {
+    next = { ...next, courses: { ...next.courses, syncDatabaseId: userRaw.courses.syncDatabaseId } }
   }
   return next
 }

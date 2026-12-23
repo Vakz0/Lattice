@@ -6,6 +6,7 @@ import type {
   UpdateCourseEventPayload,
   SaveCoursesSettingsPayload,
   SaveCoursesSettingsResult,
+  SaveCoursesSyncPayload,
 } from '../../shared/types'
 
 export function createCoursesApi() {
@@ -16,6 +17,8 @@ export function createCoursesApi() {
       payload: SaveCoursesSettingsPayload,
     ): Promise<SaveCoursesSettingsResult> =>
       ipcRenderer.invoke('save-courses-settings', payload),
+    saveCoursesSync: (payload: SaveCoursesSyncPayload): Promise<SaveCoursesSettingsResult> =>
+      ipcRenderer.invoke('save-courses-sync', payload),
     addCourseEvent: (input: CourseEventInput): Promise<CourseMutationResult> =>
       ipcRenderer.invoke('add-course-event', input),
     updateCourseEvent: (payload: UpdateCourseEventPayload): Promise<CourseMutationResult> =>

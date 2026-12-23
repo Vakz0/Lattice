@@ -29,6 +29,7 @@ import type {
   ResolveFocusInterruptPayload,
   SaveCoursesSettingsPayload,
   SaveCoursesSettingsResult,
+  SaveCoursesSyncPayload,
   StartFocusSessionPayload,
   SystemStats,
   UpdateCourseEventPayload,
@@ -79,6 +80,7 @@ export type {
   ResolveFocusInterruptPayload,
   SaveCoursesSettingsPayload,
   SaveCoursesSettingsResult,
+  SaveCoursesSyncPayload,
   StartFocusSessionPayload,
   SystemStats,
   UpdateTaskFieldPayload,
@@ -202,6 +204,7 @@ export interface LatticeApi {
   getCourses: () => Promise<CoursesState>
   refreshCourses: () => Promise<CoursesState>
   saveCoursesSettings: (payload: SaveCoursesSettingsPayload) => Promise<SaveCoursesSettingsResult>
+  saveCoursesSync: (payload: SaveCoursesSyncPayload) => Promise<SaveCoursesSettingsResult>
   onCoursesUpdated: (cb: (state: CoursesState) => void) => () => void
   addCourseEvent: (input: CourseEventInput) => Promise<CourseMutationResult>
   updateCourseEvent: (payload: UpdateCourseEventPayload) => Promise<CourseMutationResult>

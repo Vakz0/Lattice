@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { groupCoursesByDay } from '../../../shared/courses'
 import type { CourseEvent, CoursesState } from '../../vite-env'
 
-const EMPTY: CoursesState = { configured: false, events: [], fetchedAt: null, error: null }
+const EMPTY: CoursesState = { configured: false, events: [], fetchedAt: null, error: null, sync: null }
 
 /** Timetable pushed by the main process (`courses` service). */
 export function useCourses() {

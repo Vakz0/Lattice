@@ -57,7 +57,8 @@
     "autoDownload": false
   },
   "courses": {
-    "icalUrl": ""
+    "icalUrl": "",
+    "syncDatabaseId": ""
   },
   "widgets": {}
 }

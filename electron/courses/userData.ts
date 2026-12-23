@@ -7,6 +7,11 @@ export function courseUserDataPath(): string {
   return path.join(app.getPath('userData'), 'courses', 'user.json')
 }
 
+/** What was last exchanged with the Notion sync database (per PC). */
+export function courseSyncStatePath(): string {
+  return path.join(app.getPath('userData'), 'courses', 'sync.json')
+}
+
 export function createCourseUserStore() {
   return createCourseUserStoreAt(courseUserDataPath)
 }

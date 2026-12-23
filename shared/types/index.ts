@@ -97,6 +97,8 @@ export type {
   CourseMutationResult,
   CoursesSettings,
   CoursesState,
+  CoursesSyncStatus,
+  SaveCoursesSyncPayload,
   SaveCoursesSettingsPayload,
   SaveCoursesSettingsResult,
 } from './courses'

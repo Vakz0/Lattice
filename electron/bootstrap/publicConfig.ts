@@ -33,5 +33,6 @@ export function toPublicConfig(config: AppConfig): PublicConfig {
     updates: getUpdatesConfig(config),
     coursesConfigured: Boolean(config.courses?.icalUrl?.trim()),
     coursesHost: feedHost(config.courses?.icalUrl),
+    coursesSyncDatabaseId: config.courses?.syncDatabaseId ?? '',
   }
 }

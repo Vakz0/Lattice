@@ -9,6 +9,7 @@ import type {
 import { SkeletonLines } from '../Skeleton'
 import { CatalogAppSettings } from './CatalogAppSettings'
 import { CatalogCoursesSettings } from './CatalogCoursesSettings'
+import { CatalogCoursesSyncSettings } from './CatalogCoursesSyncSettings'
 import { CatalogNotionSettings } from './CatalogNotionSettings'
 import { CatalogUpdateSettings } from './CatalogUpdateSettings'
 
@@ -259,6 +260,8 @@ export function CatalogSettingsPanel({
         onConfigChange={onConfigChange}
         onMessage={onMessage}
       />
+
+      <CatalogCoursesSyncSettings config={config} busy={busy} onConfigChange={onConfigChange} />
 
       <CatalogAppSettings
         config={config}

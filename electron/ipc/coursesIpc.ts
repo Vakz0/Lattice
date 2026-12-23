@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import { normalizeCalendarUrl } from '../../shared/courses'
-import { saveConfig } from '../config'
+import { extractDatabaseId } from '../../shared/notionIds'
+import { hasValidNotionCredentials, saveConfig } from '../config'
 import type {
   CourseEventInput,
   CourseMutationResult,
@@ -8,6 +9,7 @@ import type {
   UpdateCourseEventPayload,
   SaveCoursesSettingsPayload,
   SaveCoursesSettingsResult,
+  SaveCoursesSyncPayload,
 } from '../../shared/types'
 import type { IpcDeps } from './types'
 
@@ -48,7 +50,7 @@ export function registerCoursesIpc(deps: IpcDeps): void {
 
       const config = deps.getConfig()
       if (!raw.trim()) {
-        config.courses = {}
+        config.courses = { ...config.courses, icalUrl: undefined }
         deps.setConfig(config)
         await saveConfig(config)
         const state = await courses.onUrlChanged()
@@ -91,6 +93,49 @@ export function registerCoursesIpc(deps: IpcDeps): void {
       }
     },
   )
+
+  ipcMain.handle(
+    'save-courses-sync',
+    async (_e, payload: SaveCoursesSyncPayload): Promise<SaveCoursesSettingsResult> => {
+      const fail = (message: string) => ({ ok: false, message, state: courses.getState() })
+      if (typeof payload?.databaseId !== 'string') return fail('Payload invalide.')
+      const config = deps.getConfig()
+      const raw = payload.databaseId.trim()
+
+      const apply = (syncDatabaseId: string | undefined) => {
+        const current = deps.getConfig()
+        current.courses = { ...current.courses, syncDatabaseId }
+        deps.setConfig(current)
+        return courses.onSyncTargetChanged()
+      }
+
+      if (!raw) {
+        const state = await apply(undefined)
+        await saveConfig(deps.getConfig())
+        return { ok: true, message: 'Synchro arrêtée. Vos créneaux restent sur ce PC.', state }
+      }
+      if (config.demoMode || !hasValidNotionCredentials(config)) {
+        return fail('Connectez d’abord Notion (section ci-dessus).')
+      }
+      const id = extractDatabaseId(raw)
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return fail('Lien de base Notion invalide.')
+      const taskDatabases = [config.databaseId, ...(config.projectSources ?? []).map((s) => s.databaseId)]
+      if (taskDatabases.some((db) => extractDatabaseId(db ?? '').toLowerCase() === id.toLowerCase())) {
+        return fail('Cette base contient vos tâches : créez une base vide pour les créneaux.')
+      }
+
+      const previous = config.courses?.syncDatabaseId
+      const state = await apply(id)
+      if (!state.sync?.lastSyncAt) {
+        // Do not keep a database that does not work.
+        const message = state.sync?.error ?? 'Synchro impossible.'
+        await apply(previous)
+        return fail(message)
+      }
+      await saveConfig(deps.getConfig())
+      return { ok: true, message: 'Créneaux synchronisés avec Notion.', state }
+    },
+  )
 }
 
 const optionalString = (v: unknown) => (typeof v === 'string' ? v : null)
@@ -116,5 +161,6 @@ function cleanInput(input: CourseEventInput): CourseEventInput {
   if ('location' in input) out.location = optionalString(input.location)
   if ('note' in input) out.note = optionalString(input.note)
   if ('taskId' in input) out.taskId = optionalString(input.taskId)
+  if ('done' in input) out.done = Boolean(input.done)
   return out
 }

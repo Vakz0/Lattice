@@ -1,7 +1,8 @@
 /**
  * Local timetable changes: edits on ADE slots (keyed by UID) and slots the
- * user adds. Persisted as JSON at `file()` — never sent anywhere, and kept
- * across ADE refreshes (edits only override the fields they carry).
+ * user adds. Persisted as JSON at `file()`, never sent to ADE, and kept across
+ * its refreshes (edits only override the fields they carry). Every change is
+ * stamped so `notionSync.ts` can merge several PCs slot by slot.
  *
  * No Electron import: the MCP server (`mcp/`) shares this store with the app.
  * Writes are atomic (tmp + rename) since both processes may touch the file.
@@ -15,7 +16,11 @@ import type { CourseEvent, CourseEventInput, CourseUserData } from '../../shared
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
 function empty(): CourseUserData {
-  return { edits: Object.create(null) as CourseUserData['edits'], custom: [] }
+  return {
+    edits: Object.create(null) as CourseUserData['edits'],
+    custom: [],
+    stamps: Object.create(null) as Record<string, number>,
+  }
 }
 
 export function sanitizeCourseUserData(raw: unknown): CourseUserData {
@@ -33,6 +38,11 @@ export function sanitizeCourseUserData(raw: unknown): CourseUserData {
         Boolean(e) && typeof e.id === 'string' && typeof e.start === 'string' && typeof e.end === 'string',
     )
   }
+  if (r.stamps && typeof r.stamps === 'object') {
+    for (const [id, at] of Object.entries(r.stamps)) {
+      if (!DANGEROUS_KEYS.has(id) && Number.isFinite(at)) out.stamps = { ...out.stamps, [id]: at }
+    }
+  }
   return out
 }
 
@@ -41,6 +51,14 @@ export function createCourseUserStoreAt(file: () => string) {
   let loaded: Promise<void> | null = null
   /** Last text read or written — lets a file watcher skip our own writes. */
   let lastText = ''
+  let queue: Promise<unknown> = Promise.resolve()
+
+  /** Runs changes one at a time so a reload never drops one being saved. */
+  function exclusive<T>(fn: () => Promise<T>): Promise<T> {
+    const run = queue.then(fn)
+    queue = run.catch(() => undefined)
+    return run
+  }
 
   async function readFile(): Promise<void> {
     try {
@@ -68,11 +86,33 @@ export function createCourseUserStoreAt(file: () => string) {
   async function save(): Promise<void> {
     const target = file()
     await fsp.mkdir(path.dirname(target), { recursive: true })
-    const text = JSON.stringify({ edits: data.edits, custom: data.custom }, null, 2)
+    const text = JSON.stringify({ edits: data.edits, custom: data.custom, stamps: data.stamps }, null, 2)
     const tmp = `${target}.${process.pid}.tmp`
     await fsp.writeFile(tmp, text, 'utf8')
     await fsp.rename(tmp, target)
     lastText = text
+  }
+
+  /** Strictly increasing, so a change always beats the version it replaces. */
+  function touch(id: string): void {
+    data.stamps = { ...data.stamps, [id]: Math.max(Date.now(), (data.stamps?.[id] ?? 0) + 1) }
+  }
+
+  /**
+   * Applies a merge on the file's current content. Unlike `reload`, an
+   * unreadable file aborts: it must not be mistaken for an empty timetable.
+   */
+  async function merge<T>(fn: (current: CourseUserData) => { changed: boolean; result: T }): Promise<T> {
+    const text = await fsp.readFile(file(), 'utf8').catch((err: NodeJS.ErrnoException) => {
+      if (err.code === 'ENOENT') return '{}'
+      throw err
+    })
+    data = sanitizeCourseUserData(JSON.parse(text))
+    loaded = Promise.resolve()
+    lastText = text
+    const { changed, result } = fn(data)
+    if (changed) await save()
+    return result
   }
 
   function isCustom(id: string): boolean {
@@ -83,6 +123,7 @@ export function createCourseUserStoreAt(file: () => string) {
     await ensureLoaded()
     const event = makeCustomCourse(`custom-${randomUUID()}`, input)
     data.custom.push(event)
+    touch(event.id)
     await save()
     return event
   }
@@ -100,6 +141,7 @@ export function createCourseUserStoreAt(file: () => string) {
     } else {
       return false
     }
+    touch(id)
     await save()
     return true
   }
@@ -110,6 +152,7 @@ export function createCourseUserStoreAt(file: () => string) {
     if (DANGEROUS_KEYS.has(id)) return
     if (isCustom(id)) data.custom = data.custom.filter((e) => e.id !== id)
     else data.edits[id] = { hidden: true }
+    touch(id)
     await save()
   }
 
@@ -117,17 +160,20 @@ export function createCourseUserStoreAt(file: () => string) {
     await ensureLoaded()
     if (DANGEROUS_KEYS.has(id)) return
     delete data.edits[id]
+    touch(id)
     await save()
   }
 
   return {
     ensureLoaded,
-    reload,
+    reload: () => exclusive(reload),
     get: () => data,
-    add,
-    update,
-    remove,
-    reset,
+    merge: <T>(fn: (current: CourseUserData) => { changed: boolean; result: T }) => exclusive(() => merge(fn)),
+    add: (input: CourseEventInput) => exclusive(() => add(input)),
+    update: (id: string, input: CourseEventInput, original: CourseEvent | null) =>
+      exclusive(() => update(id, input, original)),
+    remove: (id: string) => exclusive(() => remove(id)),
+    reset: (id: string) => exclusive(() => reset(id)),
   }
 }
 

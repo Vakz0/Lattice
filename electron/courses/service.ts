@@ -4,17 +4,20 @@
  * `courses-updated` to every window. Only runs while an enabled widget
  * declares the `courses` service; does nothing until a feed URL is saved.
  */
+import { Client } from '@notionhq/client'
 import { app } from 'electron'
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { errorMessage } from '../../shared/errors'
+import { extractDatabaseId } from '../../shared/notionIds'
 import type { AppConfig, CourseEvent, CoursesState } from '../../shared/types'
 import { broadcastToAllWindows } from '../notify'
 import { applyCourseUserData } from '../../shared/courses'
 import type { CourseEventInput } from '../../shared/types'
 import { fetchCourseEvents } from './fetch'
-import { courseUserDataPath, createCourseUserStore } from './userData'
+import { createNotionSync } from './notionSync'
+import { courseSyncStatePath, courseUserDataPath, createCourseUserStore } from './userData'
 
 /** Feed re-download cadence (timetables change rarely). */
 const REFRESH_EVERY_MS = 4 * 60 * 60 * 1000
@@ -22,6 +25,10 @@ const REFRESH_EVERY_MS = 4 * 60 * 60 * 1000
 const TICK_MS = 15 * 60 * 1000
 /** Retry sooner after a failed download. */
 const RETRY_AFTER_ERROR_MS = 20 * 60 * 1000
+/** Picks up changes made on another PC or in Notion. */
+const SYNC_EVERY_MS = 2 * 60 * 1000
+/** Groups quick successive edits into one sync. */
+const SYNC_DEBOUNCE_MS = 3000
 /** Drop events older than this from memory and cache. */
 const KEEP_PAST_DAYS = 30
 
@@ -62,6 +69,68 @@ export function createCoursesService(deps: { getConfig: () => AppConfig }) {
   let watcher: fs.FSWatcher | null = null
   let watchDebounce: NodeJS.Timeout | null = null
   const userStore = createCourseUserStore()
+  const notionSync = createNotionSync({
+    store: userStore,
+    stateFile: courseSyncStatePath,
+    getFeed: () => events,
+  })
+  let syncTimer: NodeJS.Timeout | null = null
+  let syncDebounce: NodeJS.Timeout | null = null
+  let syncInFlight: Promise<void> | null = null
+  let syncAgain = false
+  let lastSyncAt: string | null = null
+  let syncError: string | null = null
+
+  function syncTarget(): { token: string; databaseId: string } | null {
+    const config = deps.getConfig()
+    const database = config.courses?.syncDatabaseId?.trim()
+    if (!database || config.demoMode || !config.notionToken?.trim()) return null
+    return { token: config.notionToken, databaseId: extractDatabaseId(database) }
+  }
+
+  /** Two-way sync with Notion (deduped); a request during a pass runs another one. */
+  function syncNow(): Promise<void> {
+    if (syncInFlight) {
+      syncAgain = true
+      return syncInFlight
+    }
+    syncInFlight = (async () => {
+      do {
+        syncAgain = false
+        const target = syncTarget()
+        if (!target) return
+        try {
+          await notionSync.sync(new Client({ auth: target.token }), target.databaseId)
+          lastSyncAt = new Date().toISOString()
+          syncError = null
+        } catch (err) {
+          syncError = errorMessage(err, 'Synchro Notion des créneaux impossible.')
+          console.error('Courses sync failed:', syncError)
+        }
+        push()
+      } while (syncAgain)
+    })().finally(() => {
+      syncInFlight = null
+    })
+    return syncInFlight
+  }
+
+  function scheduleSync(): void {
+    if (!syncTarget()) return
+    if (syncDebounce) clearTimeout(syncDebounce)
+    syncDebounce = setTimeout(() => void syncNow(), SYNC_DEBOUNCE_MS)
+  }
+
+  /** Called after the sync database changed: forget the old status, sync now. */
+  async function onSyncTargetChanged(): Promise<CoursesState> {
+    // A pass on the previous database must not report its result for this one.
+    await syncInFlight
+    lastSyncAt = null
+    syncError = null
+    await syncNow()
+    push()
+    return getState()
+  }
 
   /**
    * Picks up slots written by another process (the Lattice MCP server used by
@@ -77,7 +146,9 @@ export function createCoursesService(deps: { getConfig: () => AppConfig }) {
         if (watchDebounce) clearTimeout(watchDebounce)
         watchDebounce = setTimeout(() => {
           void userStore.reload().then((changed) => {
-            if (changed) push()
+            if (!changed) return
+            push()
+            scheduleSync()
           })
         }, 200)
       })
@@ -102,6 +173,7 @@ export function createCoursesService(deps: { getConfig: () => AppConfig }) {
       events: applyCourseUserData(events, userStore.get()),
       fetchedAt,
       error: lastError,
+      sync: syncTarget() ? { lastSyncAt, error: syncError } : null,
     }
   }
 
@@ -192,12 +264,18 @@ export function createCoursesService(deps: { getConfig: () => AppConfig }) {
     }
     tick()
     timer = setInterval(tick, TICK_MS)
+    void syncNow()
+    syncTimer = setInterval(() => void syncNow(), SYNC_EVERY_MS)
   }
 
   function stop(): void {
     running = false
     if (timer) clearInterval(timer)
     timer = null
+    if (syncTimer) clearInterval(syncTimer)
+    syncTimer = null
+    if (syncDebounce) clearTimeout(syncDebounce)
+    syncDebounce = null
     watcher?.close()
     watcher = null
     if (watchDebounce) clearTimeout(watchDebounce)
@@ -219,6 +297,7 @@ export function createCoursesService(deps: { getConfig: () => AppConfig }) {
     await userStore.ensureLoaded()
     await fn()
     push()
+    scheduleSync()
     return getState()
   }
 
@@ -229,13 +308,20 @@ export function createCoursesService(deps: { getConfig: () => AppConfig }) {
       mutate(() => userStore.update(id, input, events.find((e) => e.id === id) ?? null)),
     deleteEvent: (id: string) => mutate(() => userStore.remove(id)),
     resetEvent: (id: string) => mutate(() => userStore.reset(id)),
-    refresh,
+    refresh: () => {
+      void syncNow()
+      return refresh()
+    },
+    onSyncTargetChanged,
     start,
     stop,
     isRunning: () => running,
     onUrlChanged,
     /** Resume from sleep: re-check staleness right away. */
-    onResume: tick,
+    onResume: () => {
+      tick()
+      if (running) void syncNow()
+    },
   }
 }
 

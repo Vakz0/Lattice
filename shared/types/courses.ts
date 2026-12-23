@@ -50,6 +50,8 @@ export interface CourseEdit {
 export interface CourseUserData {
   edits: Record<string, CourseEdit>
   custom: CourseEvent[]
+  /** Dernier changement (ms) par id ; un id sans créneau ni modif = supprimé. */
+  stamps?: Record<string, number>
 }
 
 export interface CourseEventInput {
@@ -78,6 +80,14 @@ export interface CourseMutationResult {
 export interface CoursesSettings {
   /** URL iCal privée (contient un jeton) — jamais renvoyée à l’UI. */
   icalUrl?: string
+  /** Base Notion qui synchronise les créneaux entre plusieurs PC (URL ou ID). */
+  syncDatabaseId?: string
+}
+
+export interface CoursesSyncStatus {
+  /** ISO de la dernière synchro réussie. */
+  lastSyncAt: string | null
+  error: string | null
 }
 
 export interface CoursesState {
@@ -86,6 +96,13 @@ export interface CoursesState {
   /** ISO du dernier import réussi. */
   fetchedAt: string | null
   error: string | null
+  /** Synchro Notion des créneaux ; null = désactivée. */
+  sync: CoursesSyncStatus | null
+}
+
+export interface SaveCoursesSyncPayload {
+  /** URL ou ID de la base ; chaîne vide = arrêter la synchro. */
+  databaseId: string
 }
 
 export interface SaveCoursesSettingsPayload {

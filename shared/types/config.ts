@@ -63,4 +63,6 @@ export interface PublicConfig {
   coursesConfigured: boolean
   /** Host of the stored feed (ex. `ade-outils.insa-lyon.fr`), for display only. */
   coursesHost: string | null
+  /** Notion database syncing slots between PCs (empty = off). */
+  coursesSyncDatabaseId: string
 }
