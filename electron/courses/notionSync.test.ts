@@ -2,7 +2,8 @@ import fsp from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type { Client } from '@notionhq/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { purgeExpired } from '../../shared/courseSync'
 import type { CourseEvent } from '../../shared/types'
 import { createNotionSync } from './notionSync'
 import { createCourseUserStoreAt } from './userStore'
@@ -89,6 +90,9 @@ const ADE: CourseEvent = {
 const SLOT = { start: '2027-01-12T13:00:00Z', end: '2027-01-12T14:00:00Z', title: 'Révisions', kind: 'REV' }
 const text = (content: string) => [{ text: { content } }]
 
+/** Fixtures are absolute dates: freeze "now" shortly before them. */
+const NOW = Date.parse('2027-01-10T12:00:00Z')
+
 describe('notion slot sync', () => {
   let dir: string
   let notion: ReturnType<typeof fakeNotion>
@@ -105,10 +109,14 @@ describe('notion slot sync', () => {
   }
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW })
     dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'lattice-sync-'))
     notion = fakeNotion()
   })
-  afterEach(() => fsp.rm(dir, { recursive: true, force: true }))
+  afterEach(async () => {
+    vi.useRealTimers()
+    await fsp.rm(dir, { recursive: true, force: true })
+  })
 
   it('shares added slots, edits and deletions, then stays quiet', async () => {
     const a = pc('a')
@@ -141,7 +149,7 @@ describe('notion slot sync', () => {
     await a.sync()
     await b.sync()
     await a.store.update(slot.id, { ...SLOT, title: 'Ancien' }, null)
-    await new Promise((r) => setTimeout(r, 5))
+    vi.setSystemTime(NOW + 1000)
     await b.store.update(slot.id, { ...SLOT, title: 'Récent' }, null)
     await b.sync()
     await a.sync()
@@ -252,6 +260,52 @@ describe('notion slot sync', () => {
     await a.sync('other-db')
     expect(a.store.get().custom).toHaveLength(1)
     expect(notion.live()).toHaveLength(1)
+  })
+
+  it('deletes slots older than two weeks here and in Notion, for good', async () => {
+    const a = pc('a')
+    const b = pc('b')
+    const old = await a.store.add(SLOT)
+    const kept = await a.store.add({ ...SLOT, start: '2027-01-20T13:00:00Z', end: '2027-01-20T14:00:00Z' })
+    await a.store.update(ADE.id, { ...ADE, kind: 'EV' }, ADE)
+    await a.sync()
+    await b.sync()
+
+    vi.setSystemTime(Date.parse('2027-01-26T13:00:00Z')) // SLOT: 13 d 23 h, ADE: 15 d
+    await a.sync()
+    expect(a.store.get().custom.map((e) => e.id).sort()).toEqual([old.id, kept.id].sort())
+    expect(a.store.get().edits[ADE.id]).toBeUndefined()
+
+    vi.setSystemTime(Date.parse('2027-01-26T14:00:01Z'))
+    for (const p of [a, b, a]) await p.sync()
+    for (const p of [a, b]) {
+      expect(p.store.get().custom.map((e) => e.id)).toEqual([kept.id])
+      expect(p.store.get().edits[ADE.id]).toBeUndefined()
+    }
+    expect(notion.live()).toHaveLength(1)
+  })
+
+  it('keeps an old slot that was just moved to a later date', async () => {
+    const a = pc('a')
+    const slot = await a.store.add(SLOT)
+    await a.sync()
+    vi.setSystemTime(Date.parse('2027-02-10T00:00:00Z'))
+    await a.store.update(slot.id, { ...SLOT, start: '2027-02-12T13:00:00Z', end: '2027-02-12T14:00:00Z' }, null)
+    await a.sync()
+    expect(a.store.get().custom).toHaveLength(1)
+    expect(notion.live()).toHaveLength(1)
+  })
+
+  it('purges old slots without Notion', async () => {
+    const { store } = pc('a')
+    await store.add(SLOT)
+    await store.remove(ADE.id)
+    const purge = () => store.merge((d) => ({ changed: purgeExpired(d, [ADE]), result: null }))
+    await purge()
+    expect(store.get().custom).toHaveLength(1)
+    vi.setSystemTime(Date.parse('2027-02-10T00:00:00Z'))
+    await purge()
+    expect(store.get()).toMatchObject({ custom: [], edits: {}, stamps: {} })
   })
 
   it('refuses a database already used for something else', async () => {

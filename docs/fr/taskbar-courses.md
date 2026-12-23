@@ -26,6 +26,7 @@ Les cours apparaissent dans le **Calendrier** (bouton *Cours* pour les masquer) 
 - **Modifier un cours** : clic sur le créneau → titre, horaires, type (ex. passer un « projet » en *Évaluation*), salle, **tâche liée** (affichée « ↳ tâche » dans le créneau, clic pour l'ouvrir). *Masquer* cache un cours, *Rétablir ADE* annule vos modifications. Les créneaux modifiés portent un ✎. Une tâche liée à un créneau n'apparaît plus en dessous (elle est dans le créneau).
 - **Ajouter un créneau** : glisser sur une zone libre de la frise (ex. jeudi 14h → 15h), ou simple clic pour 1 h → titre, type, salle, tâche liée.
 - Modifications et ajouts restent locaux (`%APPDATA%\lattice-desk\courses\user.json`), sauf si la synchro ci-dessous est activée, et survivent aux rafraîchissements ADE ; rien n'est renvoyé à ADE.
+- **Nettoyage automatique** : cours, créneaux ajoutés et modifications terminés depuis plus de 2 semaines sont supprimés (et leur ligne part à la corbeille Notion si la synchro est active).
 - Couleur selon le type de séance : CM, TD, TP, Éval, Projet. Survol d'un cours → profs, salle, précisions.
 - Les créneaux réservés d'ADE (« Créneau EPS / LV ») masqués par un vrai cours sont ignorés.
 - Rafraîchissement toutes les 4 h (bouton ↻ ou *Actualiser* pour forcer). Le dernier import est mis en cache sous `%APPDATA%\lattice-desk\courses\` : ça marche hors ligne.

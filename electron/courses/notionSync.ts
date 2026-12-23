@@ -10,6 +10,7 @@ import {
   applyEntry,
   columnsFor,
   entryOf,
+  forgetEntry,
   parseRemoteSlot,
   planCourseSync,
   stampOf,
@@ -117,7 +118,8 @@ export function createNotionSync(deps: NotionSyncDeps) {
     const plan = await deps.store.merge((data) => {
       const result = planCourseSync(data, synced, rows)
       for (const row of result.pull) applyEntry(data, row.id, row.entry, row.at)
-      return { changed: result.pull.length > 0, result }
+      for (const id of result.expired) forgetEntry(data, id)
+      return { changed: result.pull.length + result.expired.length > 0, result }
     })
     for (const { id, pageId, at } of plan.inSync) synced[id] = { page: pageId, at }
 

@@ -14,6 +14,7 @@ import { extractDatabaseId } from '../../shared/notionIds'
 import type { AppConfig, CourseEvent, CoursesState } from '../../shared/types'
 import { broadcastToAllWindows } from '../notify'
 import { applyCourseUserData } from '../../shared/courses'
+import { isExpired, purgeExpired } from '../../shared/courseSync'
 import type { CourseEventInput } from '../../shared/types'
 import { fetchCourseEvents } from './fetch'
 import { createNotionSync } from './notionSync'
@@ -29,8 +30,6 @@ const RETRY_AFTER_ERROR_MS = 20 * 60 * 1000
 const SYNC_EVERY_MS = 2 * 60 * 1000
 /** Groups quick successive edits into one sync. */
 const SYNC_DEBOUNCE_MS = 3000
-/** Drop events older than this from memory and cache. */
-const KEEP_PAST_DAYS = 30
 
 interface CacheFile {
   fetchedAt: string
@@ -50,11 +49,6 @@ function sourceFingerprint(url: string): string {
   } catch {
     return `invalid:${url.length}`
   }
-}
-
-function prunePast(events: CourseEvent[]): CourseEvent[] {
-  const cutoff = new Date(Date.now() - KEEP_PAST_DAYS * 86_400_000).toISOString()
-  return events.filter((e) => e.end >= cutoff)
 }
 
 export function createCoursesService(deps: { getConfig: () => AppConfig }) {
@@ -181,6 +175,22 @@ export function createCoursesService(deps: { getConfig: () => AppConfig }) {
     broadcastToAllWindows('courses-updated', getState())
   }
 
+  /** Sets the feed without its old courses, and deletes the user's old slots. */
+  async function setFeed(feed: CourseEvent[]): Promise<boolean> {
+    let purged = false
+    try {
+      // Before dropping old courses: they give the date of the edits to delete.
+      purged = await userStore.merge((data) => {
+        const changed = purgeExpired(data, feed)
+        return { changed, result: changed }
+      })
+    } catch (err) {
+      console.error('Courses purge failed', err)
+    }
+    events = feed.filter((e) => !isExpired(e.end))
+    return purged || events.length < feed.length
+  }
+
   async function loadCache(url: string): Promise<void> {
     const source = sourceFingerprint(url)
     if (loadedSource === source) return
@@ -188,7 +198,7 @@ export function createCoursesService(deps: { getConfig: () => AppConfig }) {
     try {
       const raw = JSON.parse(await fsp.readFile(cachePath(), 'utf8')) as Partial<CacheFile>
       if (raw.source !== source || !Array.isArray(raw.events)) return
-      events = prunePast(raw.events)
+      await setFeed(raw.events)
       fetchedAt = typeof raw.fetchedAt === 'string' ? raw.fetchedAt : null
     } catch {
       // No cache yet — the first import creates it.
@@ -225,7 +235,7 @@ export function createCoursesService(deps: { getConfig: () => AppConfig }) {
     inFlight = (async () => {
       await loadCache(url)
       try {
-        events = prunePast(await fetchCourseEvents(url))
+        await setFeed(await fetchCourseEvents(url))
         fetchedAt = new Date().toISOString()
         lastError = null
         await writeCache(url)
@@ -248,7 +258,10 @@ export function createCoursesService(deps: { getConfig: () => AppConfig }) {
     return Date.now() - new Date(fetchedAt).getTime() >= REFRESH_EVERY_MS
   }
 
-  function tick(): void {
+  async function tick(): Promise<void> {
+    if (!running) return
+    // A refresh sets the feed itself.
+    if (!inFlight && (await setFeed(events))) push()
     if (running && feedUrl() && isStale()) void refresh()
   }
 
@@ -262,8 +275,9 @@ export function createCoursesService(deps: { getConfig: () => AppConfig }) {
       await loadCache(url)
       if (events.length) push()
     }
-    tick()
-    timer = setInterval(tick, TICK_MS)
+    await tick()
+    if (!running) return
+    timer = setInterval(() => void tick(), TICK_MS)
     void syncNow()
     syncTimer = setInterval(() => void syncNow(), SYNC_EVERY_MS)
   }
@@ -319,7 +333,7 @@ export function createCoursesService(deps: { getConfig: () => AppConfig }) {
     onUrlChanged,
     /** Resume from sleep: re-check staleness right away. */
     onResume: () => {
-      tick()
+      void tick()
       if (running) void syncNow()
     },
   }

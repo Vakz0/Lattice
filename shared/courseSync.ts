@@ -61,12 +61,20 @@ export interface SyncPlan {
   /** Synced before but absent from the query: deleted in Notion, or index lag. */
   check: { id: string; pageId: string; at: number }[]
   inSync: { id: string; pageId: string; at: number }[]
+  /** Too old: removed here too (their row is in `trash`). */
+  expired: string[]
 }
 
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 /** Data saved before stamps existed: older than any stamped change. */
 const LEGACY_STAMP = 1
 const HOUR_MS = 3_600_000
+/** Slots that ended longer ago are deleted, here and in Notion. */
+const KEEP_PAST_MS = 14 * 24 * HOUR_MS
+
+export function isExpired(end: string | null | undefined, now = Date.now()): boolean {
+  return Boolean(end) && Date.parse(end as string) < now - KEEP_PAST_MS
+}
 
 type Props = Record<string, unknown>
 
@@ -102,6 +110,26 @@ export function applyEntry(data: CourseUserData, id: string, entry: SlotEntry | 
   if (entry?.custom) data.custom.push(entry.custom)
   else if (entry?.edit) data.edits[id] = entry.edit
   data.stamps = { ...data.stamps, [id]: at }
+}
+
+/** Forgets a slot without marking it as changed: every PC expires it by itself. */
+export function forgetEntry(data: CourseUserData, id: string): void {
+  data.custom = data.custom.filter((e) => e.id !== id)
+  delete data.edits[id]
+  const stamps = { ...data.stamps }
+  delete stamps[id]
+  data.stamps = stamps
+}
+
+/** Drops expired slots. `feed` dates the edits; must still include past courses. */
+export function purgeExpired(data: CourseUserData, feed: CourseEvent[]): boolean {
+  const old = data.custom.filter((e) => isExpired(e.end)).map((e) => e.id)
+  for (const event of feed) {
+    if (!Object.hasOwn(data.edits, event.id)) continue
+    if (isExpired(data.edits[event.id].end ?? event.end)) old.push(event.id)
+  }
+  for (const id of old) forgetEntry(data, id)
+  return old.length > 0
 }
 
 /** Column values for a slot. `base`: the ADE slot, or what the row showed before. */
@@ -305,7 +333,7 @@ export function parseRemoteSlot(page: Record<string, unknown>): RemoteSlot | nul
 
 /** Decides, slot by slot, which side is newer. */
 export function planCourseSync(local: CourseUserData, synced: SyncedSlots, rows: RemoteSlot[]): SyncPlan {
-  const plan: SyncPlan = { pull: [], push: [], trash: [], check: [], inSync: [] }
+  const plan: SyncPlan = { pull: [], push: [], trash: [], check: [], inSync: [], expired: [] }
 
   // Two PCs may have created a row for the same ADE slot: keep one, the same everywhere.
   const byId = new Map<string, RemoteSlot>()
@@ -319,6 +347,11 @@ export function planCourseSync(local: CourseUserData, synced: SyncedSlots, rows:
   for (const row of byId.values()) {
     const { id, pageId, at } = row
     const localAt = stampOf(local, id)
+    if (isExpired(row.columns.end) && at >= localAt) {
+      plan.trash.push({ id, pageId })
+      if (entryOf(local, id)) plan.expired.push(id)
+      continue
+    }
     const firstMeeting = at === localAt && !Object.hasOwn(synced, id)
     if (at > localAt || firstMeeting) {
       plan.pull.push(row)

@@ -26,6 +26,7 @@ Courses appear in the **Calendar** (*Cours* button to hide them) and in the **ta
 - **Edit a course**: click it → title, times, type (e.g. turn a "projet" session into an *exam*), room, **linked task** (shown as "↳ task" in the slot, click to open). *Masquer* hides a course, *Rétablir ADE* drops your edits. Edited slots show ✎. A task linked to a slot no longer shows below (it lives in the slot).
 - **Add a slot**: drag over free space on the timeline (e.g. Thursday 14h → 15h), or click for a 1 h slot → title, type, room, linked task.
 - Edits and added slots stay local (`%APPDATA%\lattice-desk\courses\user.json`), unless the sync below is on, and survive ADE refreshes; nothing is sent back to ADE.
+- **Automatic cleanup**: courses, added slots and edits that ended more than 2 weeks ago are deleted (and their row goes to the Notion trash when sync is on).
 - Colour by session type: CM, TD, TP, exam, project. Hover a course for teachers, room and notes.
 - ADE placeholder slots ("Créneau EPS / LV") hidden behind a real course are dropped.
 - Refreshed every 4 h (↻ or *Actualiser* to force). The last import is cached under `%APPDATA%\lattice-desk\courses\`, so it works offline.
